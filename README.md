@@ -61,3 +61,7 @@ No Apps Script, cada mudança exige **Implantar → Gerenciar implantações →
 Os textos "Como realizar" são resumos e não substituem a leitura dos documentos originais. Cada
 serviço deve validar as tolerâncias e os procedimentos no seu programa de QA, sob responsabilidade
 do físico médico responsável.
+
+## Licença
+
+[MIT](LICENSE)

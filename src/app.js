@@ -278,7 +278,7 @@ function vItem() {
   $('#main').innerHTML = `
   <section class="card head">
     <button class="link" id="back">← ${FREQ[S.sess.freq]} · ${esc(S.sess.machine)}</button>
-    <h2>${esc(it.n)} <span class="iid">${it.id}</span><span class="pos ${(() => { const st = S.items[it.id] ? evaluateItem(it, mac, S.items[it.id]).status : 'empty'; return st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : ''; })()}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
+    <h2><span class="iid">${it.id}</span> ${esc(it.n)}<span class="pos ${(() => { const st = S.items[it.id] ? evaluateItem(it, mac, S.items[it.id]).status : 'empty'; return st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : ''; })()}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
     ${itemInfoHtml(it)}
     <div id="sum"></div>
   </section>
