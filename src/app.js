@@ -85,8 +85,9 @@ async function vHome() {
       const last = sessions.filter(s => s.machine === m.name && s.freq === f && s.status === 'finalizada').sort((a, b) => a.date < b.date ? 1 : -1)[0];
       if (!last) return `<td><span class="pill empty">nunca</span></td>`;
       const days = Math.floor((new Date(today()) - new Date(last.date)) / 864e5);
-      const st = days > due[f] ? 'fail' : (last.fail ? 'partial' : 'ok');
-      return `<td><span class="pill ${st}">${brDate(last.date)}</span><small> há ${days} d</small></td>`;
+      const open = (+last.fail || 0) - (+last.fixed || 0);
+      const st = days > due[f] ? 'fail' : (open > 0 ? 'partial' : 'ok');
+      return `<td><button class="cellbtn" data-open="${last.id}" title="Abrir sessão de ${brDate(last.date)}"><span class="pill ${st}">${brDate(last.date)}</span><small> há ${days} d</small>${+last.redo ? `<span class="redo-b">⟳ ${last.redo} releitura(s)</span>` : ''}</button></td>`;
     }).join('');
     return `<tr><th>${esc(m.name)} <small>${CLASSES[m.cls]}</small></th>${cells}</tr>`;
   }).join('');
@@ -103,7 +104,7 @@ async function vHome() {
   </section>
   <section class="card"><h2>Último QA concluído por máquina</h2>
     <table class="tbl"><tr><th></th>${Object.values(FREQ).map(f => `<th>${f}</th>`).join('')}</tr>${dueRows}</table>
-    <p class="muted">Vermelho = vencido. Amarelo = última sessão teve reprovação.</p></section>
+    <p class="muted">Vermelho = vencido. Amarelo = última sessão tem reprovação ainda não corrigida. Clique numa data para abrir a sessão e registrar releituras.</p></section>
   <section class="card"><h2>Sessões em andamento</h2>
     ${drafts.length ? `<table class="tbl">${drafts.map(s => `<tr><td>${brDate(s.date)}</td><td>${esc(s.machine)}</td><td>${FREQ[s.freq]}</td><td>${fisChips(s.physicist)}</td>
       <td>${s.done || 0}/${s.total || 0}</td><td><button data-open="${s.id}">Continuar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma.</p>'}
@@ -129,7 +130,10 @@ async function openSession(id) {
 function sessionSummary() {
   const mac = machineOf(S.sess.machine), list = itemsFor(S.sess.freq, mac);
   const ev = list.map(it => evaluateItem(it, mac, S.items[it.id]).status);
-  return { list, ev, ok: ev.filter(x => x === 'ok').length, fail: ev.filter(x => x === 'fail').length, done: ev.filter(x => ['ok', 'fail', 'na'].includes(x)).length, total: list.length };
+  const ef = list.map(it => effStatus(it, mac, S.items[it.id]));
+  const amends = list.filter(it => ((S.items[it.id] || {}).amends || []).length);
+  return { list, ev, ef, amends, ok: ev.filter(x => x === 'ok').length, fail: ev.filter(x => x === 'fail').length, redo: ef.filter(x => x === 'redo').length, fixed: ef.filter(x => x === 'fixed').length,
+    done: ev.filter(x => ['ok', 'fail', 'na'].includes(x)).length, total: list.length };
 }
 function vSession() {
   if (!S.sess) return nav('home');
@@ -141,29 +145,33 @@ function vSession() {
     <div><h2>${FREQ[S.sess.freq]} · ${esc(S.sess.machine)} <small>${CLASSES[mac.cls]}</small></h2>
     <p class="muted">${brDate(S.sess.date)} · ${fisChips(S.sess.physicist)} · ${fin ? '<b>Finalizada</b>' : 'Rascunho'}</p></div>
     <div class="prog"><div style="width:${sm.total ? 100 * sm.done / sm.total : 0}%"></div></div>
-    <p>${sm.done}/${sm.total} concluídos · <span class="ok-t">${sm.ok} aprovados</span> · <span class="fail-t">${sm.fail} reprovados</span></p>
+    <p>${sm.done}/${sm.total} concluídos · <span class="ok-t">${sm.ok} aprovados</span> · <span class="fail-t">${sm.fail} reprovados</span>${sm.redo ? ` · <span class="redo-t">⟳ ${sm.redo} releitura(s) pendente(s)</span>` : ''}${sm.fixed ? ` · <span class="ok-t">${sm.fixed} corrigido(s) por releitura</span>` : ''}</p>
     <div class="row">
       ${fin ? `<button id="reopen">Reabrir para edição</button>` : `<button class="pri" id="finish">Finalizar sessão</button>`}
       <button id="rep">Gerar relatório</button>
       ${S.sess.report ? `<a class="btn" target="_blank" href="${esc(S.sess.report)}">Abrir PDF no Drive</a>` : ''}
+      ${sm.amends.length ? `<button id="repAm">Gerar relatório de releituras</button>` : ''}
+      ${S.sess.amendReport ? `<a class="btn" target="_blank" href="${esc(S.sess.amendReport)}">PDF das releituras</a>` : ''}
     </div>
   </section>
   ${groups.map(g => `<section class="card"><h3>${esc(g)}</h3><div class="items">
     ${sm.list.filter(i => i.g === g).map(it => {
-      const e = evaluateItem(it, mac, S.items[it.id]);
-      return `<button class="item ${e.status}" data-it="${it.id}">
+      const e = evaluateItem(it, mac, S.items[it.id]), st = effStatus(it, mac, S.items[it.id]);
+      const grp = groupOf(it.id, sm.list).filter(x => x !== it.id);
+      return `<button class="item ${st}" data-it="${it.id}">
         <span class="iid">${it.id}</span><span class="nm">${esc(it.n)}</span>
-        <span class="lim">${esc(it.lim)}</span>
-        <span class="st">${pill(e.status)}${e.metric !== null ? ` <b>${fmt(e.metric)} ${unitOf(it)}</b>` : ''}</span></button>`;
+        <span class="lim">${esc(it.lim)}</span>${grp.length ? `<span class="grpl">feito junto com ${grp.join(', ')}</span>` : ''}
+        <span class="st">${pill(st)}${e.metric !== null ? ` <b>${fmt(e.metric)} ${unitOf(it)}</b>` : ''}</span></button>`;
     }).join('')}</div></section>`).join('')}`;
   document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
   const fb = $('#finish'); if (fb) fb.onclick = async () => {
     if (sm.done < sm.total && !(await ask(`${sm.total - sm.done} item(ns) ainda pendente(s). Finalizar mesmo assim?`, 'Finalizar'))) return;
-    Object.assign(S.sess, { status: 'finalizada', ok: sm.ok, fail: sm.fail, done: sm.done, total: sm.total });
+    Object.assign(S.sess, { status: 'finalizada', ok: sm.ok, fail: sm.fail, done: sm.done, total: sm.total, redo: sm.redo, fixed: sm.fixed });
     await call(API.upsertSession(S.sess)); toast('Sessão finalizada'); render();
   };
   const ro = $('#reopen'); if (ro) ro.onclick = async () => { S.sess.status = 'rascunho'; await call(API.upsertSession(S.sess)); render(); };
   $('#rep').onclick = () => makeReport();
+  const ra = $('#repAm'); if (ra) ra.onclick = () => makeReport(true);
 }
 
 
@@ -211,7 +219,7 @@ async function goTest(id, inSess) {
 async function vInfo() {
   const it = CATALOG.find(i => i.id === S.infoId);
   const mac = S.sess ? machineOf(S.sess.machine) : S.cfg.machines[0];
-  const back = S.infoFrom === 'item' && S.item ? `← Voltar para ${S.item.id}` : '← Voltar';
+  const back = S.infoFrom === 'item' && S.page && S.page.length ? `← Voltar para ${S.page.map(b => b.it.id).join(' + ')}` : '← Voltar';
   $('#main').innerHTML = `<section class="card head"><button class="link" id="iback">${back}</button>
     <h2><span class="iid">${it.id}</span> ${esc(it.n)} <small>· ${FREQ[it.f]}</small></h2>${itemInfoHtml(it)}
     <p class="muted">Este teste pertence ao QA ${FREQ[it.f].toLowerCase()}. Para preenchê-lo, inicie ou abra uma sessão ${FREQ[it.f].toLowerCase()}.</p></section>
@@ -223,46 +231,77 @@ async function vInfo() {
 }
 
 /* ------------------------------- item ------------------------------ */
-async function openItem(id) {
-  S.item = CATALOG.find(i => i.id === id);
-  S.data = JSON.parse(JSON.stringify(S.items[id] || {}));
-  const all = await call(API.getItemHistory(S.sess.machine, id));
-  S.hist = all.filter(h => h.sid !== S.sess.id);
-  // pré-preenche baselines/referências com o último registro desta máquina
-  if (!S.items[id] && S.item.m.k === 'grid') {
-    const last = S.hist[S.hist.length - 1];
-    const refs = fieldsOf(S.item).filter(f => f.ref);
-    S.data.rows = {};
-    expandRows(S.item, machineOf(S.sess.machine)).forEach(r => {
-      const o = {};
-      refs.forEach(f => {
-        const pv = last && last.data.rows && last.data.rows[r.key] ? last.data.rows[r.key][f.k] : undefined;
-        if (pv !== undefined && pv !== '') o[f.k] = pv; else if (r.def && r.def[f.k] !== undefined) o[f.k] = r.def[f.k]; else if (f.def !== undefined) o[f.k] = f.def;
-      });
-      if (Object.keys(o).length) S.data.rows[r.key] = o;
+/* Uma "página" pode ter vários testes feitos em conjunto (Configurações → Testes em conjunto). */
+const clone = o => JSON.parse(JSON.stringify(o));
+const groupOf = (id, list) => {
+  const g = (S.cfg.groups || []).find(g => g.includes(id));
+  if (!g) return [id];
+  const ids = list.map(i => i.id).filter(x => g.includes(x));
+  return ids.includes(id) ? ids : [id];
+};
+/* preenche baselines/referências a partir de um registro anterior (ou dos valores padrão) */
+function prefillRefs(it, mac, src, d) {
+  d = d || {};
+  if (it.m.k !== 'grid') return d;
+  const refs = fieldsOf(it).filter(f => f.ref);
+  d.rows = d.rows || {};
+  expandRows(it, mac).forEach(r => {
+    const o = d.rows[r.key] || {};
+    refs.forEach(f => {
+      if (o[f.k] !== undefined && o[f.k] !== '') return;
+      const pv = src && src.rows && src.rows[r.key] ? src.rows[r.key][f.k] : undefined;
+      if (pv !== undefined && pv !== '') o[f.k] = pv; else if (r.def && r.def[f.k] !== undefined) o[f.k] = r.def[f.k]; else if (f.def !== undefined) o[f.k] = f.def;
     });
-    if (last && last.data.equip) S.data.equip = last.data.equip;
+    if (Object.keys(o).length) d.rows[r.key] = o;
+  });
+  return d;
+}
+/* status considerando releituras */
+function effStatus(it, mac, d) {
+  const base = evaluateItem(it, mac, d).status;
+  if (base !== 'fail' || !d) return base;
+  const am = (d.amends || []);
+  if (am.length) {
+    const st = evaluateItem(it, mac, am[am.length - 1]).status;
+    if (st === 'ok') return 'fixed';
+    if (st !== 'fail') return 'redo';
   }
-  S.dirty = false; S.view = 'item'; render();
+  return d.redo ? 'redo' : 'fail';
 }
 
-function vItem() {
-  const it = S.item, mac = machineOf(S.sess.machine), d = S.data, ro = S.sess.status === 'finalizada';
-  const sm = sessionSummary(), idx = sm.list.findIndex(x => x.id === it.id);
-  let body = '';
+async function openItem(id) {
+  const mac = machineOf(S.sess.machine), list = sessionSummary().list;
+  const page = [];
+  for (const iid of groupOf(id, list)) {
+    const it = CATALOG.find(i => i.id === iid);
+    const all = await call(API.getItemHistory(S.sess.machine, iid));
+    const hist = all.filter(h => h.sid !== S.sess.id);
+    let d = clone(S.items[iid] || {});
+    if (!S.items[iid]) {
+      const last = hist[hist.length - 1];
+      d = prefillRefs(it, mac, last && last.data, {});
+      if (last && last.data.equip && it.m.k === 'grid') d.equip = last.data.equip;
+    }
+    page.push({ it, d, hist, dirty: false, am: null, amData: null });
+  }
+  S.page = page; S.focus = page.length > 1 ? id : null; S.dirty = false; S.view = 'item'; render();
+}
+
+/* HTML do formulário de medidas (tabela ou checklist) */
+function buildBody(it, mac, d, ro) {
   if (it.m.k === 'check') {
-    const list = it.m.items || ['Funcionamento'];
+    const list = checksFor(it, d);
     d.checks = d.checks || {};
-    body = `<table class="tbl chk">${list.map(l => `<tr><td>${esc(l)}</td><td class="tri" data-ck="${esc(l)}">
-      ${['OK', 'Falha', 'N/A'].map(o => `<button class="${d.checks[l] === o ? 'sel ' + (o === 'OK' ? 'ok' : o === 'Falha' ? 'fail' : 'na') : ''}" data-o="${o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}
+    return `<table class="tbl chk">${list.map(l => `<tr><td>${esc(l)}</td><td class="tri" data-ck="${esc(l)}">
+      ${['OK', 'Falha', 'N/A'].map(o => `<button type="button" class="${d.checks[l] === o ? 'sel ' + (o === 'OK' ? 'ok' : o === 'Falha' ? 'fail' : 'na') : ''}" data-o="${o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}
       </td></tr>`).join('')}</table>`;
-  } else {
-    const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
-    const rows = expandRows(it, mac); d.rows = d.rows || {}; d.shared = d.shared || {};
-    let lastG = null;
-    body = `${shared.length ? `<div class="form4">${shared.map(f => {
-      if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
-      return `<label>${esc(f.l)}${f.units ? '' : ''}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
+  }
+  const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
+  const rows = rowsFor(it, mac, d); d.rows = d.rows || {}; d.shared = d.shared || {};
+  let lastG = null;
+  return `${shared.length ? `<div class="form4">${shared.map(f => {
+    if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
+    return `<label>${esc(f.l)}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
     <div class="scroll"><table class="tbl grid">
       <thead><tr><th>${typeof it.m.rows === 'object' && it.m.rows.by ? '' : 'Linha'}</th>${rowF.map(f => `<th>${esc(f.l)}${f.ref ? ' <small title="Pré-preenchido com o último registro">↺</small>' : ''}</th>`).join('')}
       <th>Resultado</th><th>Tol.</th><th></th><th>N/A</th></tr></thead><tbody>
@@ -274,83 +313,217 @@ function vItem() {
           <td class="res"></td><td class="tol">${r.tol === null || r.tol === undefined ? (it.m.calc === 'psqa' ? '' : 'NA') : '±' + fmt(r.tol, r.tol % 1 ? 1 : 0) + ' ' + unitOf(it)}</td><td class="pf"></td>
           <td><input type="checkbox" data-na ${v.na ? 'checked' : ''} ${ro ? 'disabled' : ''}></td></tr>`;
       }).join('')}</tbody></table></div>`;
-  }
-  $('#main').innerHTML = `
-  <section class="card head">
-    <button class="link" id="back">← ${FREQ[S.sess.freq]} · ${esc(S.sess.machine)}</button>
-    <h2><span class="iid">${it.id}</span> ${esc(it.n)}<span class="pos ${(() => { const st = S.items[it.id] ? evaluateItem(it, mac, S.items[it.id]).status : 'empty'; return st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : ''; })()}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
-    ${itemInfoHtml(it)}
-    <div id="sum"></div>
-  </section>
-  <section class="card">
-    <label class="inl"><input type="checkbox" id="itNA" ${d.na ? 'checked' : ''} ${ro ? 'disabled' : ''}> Item não realizado / não aplicável nesta sessão</label>
-    ${body}
-  </section>
-  <section class="card">
-    <div class="form2">
-      ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input id="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
-      <label>Link da evidência (arquivo/pasta no Drive)<input id="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
-    </div>
-    <label>Observações<textarea id="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
-    <label id="actW">Ação tomada (obrigatória se reprovado)<textarea id="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
-    <div class="row">
-      ${ro ? '<span class="muted">Sessão finalizada — reabra para editar.</span>' : `<button class="pri" id="save">Salvar</button>${idx >= sm.list.length - 1 ? '<button id="saveBack">Salvar e voltar ao resumo da sessão</button>' : '<button id="saveNext">Salvar e próximo →</button>'}`}
-      ${S.hist.length && it.m.k === 'grid' && !ro ? `<button id="copyLast">Copiar valores da última sessão</button>` : ''}
-    </div>
-  </section>
-  <section class="card"><h3>Histórico deste item — ${esc(S.sess.machine)}</h3><div id="hist"></div></section>`;
+}
 
+/* liga os eventos do formulário dentro de "root"; devolve a função que atualiza os resultados */
+function bindBody(root, it, mac, d, o) {
   const upd = () => {
     const ev = evaluateItem(it, mac, d);
-    $('#sum').innerHTML = `${pill(ev.status)}${ev.metric !== null ? ` <span>Maior desvio: <b>${fmt(ev.metric)} ${unitOf(it)}</b></span>` : ''}`;
-    $('#actW').style.display = ev.status === 'fail' || d.act ? '' : 'none';
+    if (o.sum) o.sum.innerHTML = `${pill(ev.status)}${ev.metric !== null ? ` <span>Maior desvio: <b>${fmt(ev.metric)} ${unitOf(it)}</b></span>` : ''}`;
+    if (o.actW) o.actW.style.display = ev.status === 'fail' || d.act ? '' : 'none';
+    if (o.onEval) o.onEval(ev);
     if (it.m.k === 'grid') ev.rows.forEach(r => {
-      const tr = document.querySelector(`tr[data-rk="${CSS.escape(r.key)}"]`); if (!tr) return;
+      const tr = root.querySelector(`tr[data-rk="${CSS.escape(r.key)}"]`); if (!tr) return;
       tr.querySelector('.res').innerHTML = r.na ? '—' : r.v === null || r.v === undefined ? `<small>${esc(r.info || '')}</small>` : `<b>${fmt(r.v)}</b> ${unitOf(it)}${r.info ? `<br><small>${esc(r.info)}</small>` : ''}`;
       tr.querySelector('.pf').innerHTML = r.pass === true ? '<span class="dot ok">✓</span>' : r.pass === false ? '<span class="dot fail">✗</span>' : '';
       tr.classList.toggle('bad', r.pass === false);
     });
   };
-  const mark = () => { S.dirty = true; upd(); };
-  document.querySelectorAll('input[data-f]').forEach(inp => {
+  const mark = () => { o.onDirty(); upd(); };
+  root.querySelectorAll('input[data-f]').forEach(inp => {
     inp.oninput = () => { const k = inp.closest('tr').dataset.rk; (d.rows[k] = d.rows[k] || {})[inp.dataset.f] = inp.value.replace(',', '.'); mark(); };
-    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('input[data-f]:not([disabled])')]; const n = all[all.indexOf(inp) + 1]; if (n) n.focus(); } };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...root.querySelectorAll('input[data-f]:not([disabled])')]; const n = all[all.indexOf(inp) + 1]; if (n) n.focus(); } };
   });
-  document.querySelectorAll('select[data-unit]').forEach(sel => sel.onchange = () => {
-    const k = sel.dataset.unit, from = d.shared[k + '_u'] || 'kPa', to = sel.value, inp = document.querySelector(`input[data-sh="${k}"]`);
+  root.querySelectorAll('select[data-unit]').forEach(sel => sel.onchange = () => {
+    const k = sel.dataset.unit, from = d.shared[k + '_u'] || 'kPa', to = sel.value, inp = root.querySelector(`input[data-sh="${k}"]`);
     if (num(d.shared[k]) !== null) { d.shared[k] = String(+(d.shared[k] * P_UNITS[from] / P_UNITS[to]).toFixed(P_DEC[to])); inp.value = d.shared[k]; }
     d.shared[k + '_u'] = to; LS.set('qa_punit', to); mark();
   });
-  document.querySelectorAll('input[data-sh]').forEach(inp => inp.oninput = () => { d.shared[inp.dataset.sh] = inp.value.replace(',', '.'); mark(); });
-  document.querySelectorAll('input[data-na]').forEach(cb => cb.onchange = () => { const tr = cb.closest('tr'), k = tr.dataset.rk; (d.rows[k] = d.rows[k] || {}).na = cb.checked; tr.classList.toggle('na', cb.checked); mark(); });
-  document.querySelectorAll('[data-ck]').forEach(td => td.querySelectorAll('button').forEach(b => b.onclick = () => {
-    d.checks[td.dataset.ck] = d.checks[td.dataset.ck] === b.dataset.o ? '' : b.dataset.o; S.dirty = true; vItemKeep();
+  root.querySelectorAll('input[data-sh]').forEach(inp => inp.oninput = () => { d.shared[inp.dataset.sh] = inp.value.replace(',', '.'); mark(); });
+  root.querySelectorAll('input[data-na]').forEach(cb => cb.onchange = () => { const tr = cb.closest('tr'), k = tr.dataset.rk; (d.rows[k] = d.rows[k] || {}).na = cb.checked; tr.classList.toggle('na', cb.checked); mark(); });
+  root.querySelectorAll('[data-ck]').forEach(td => td.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const k = td.dataset.ck; d.checks[k] = d.checks[k] === b.dataset.o ? '' : b.dataset.o;
+    td.querySelectorAll('button').forEach(x => { const on = d.checks[k] === x.dataset.o; x.className = on ? 'sel ' + (x.dataset.o === 'OK' ? 'ok' : x.dataset.o === 'Falha' ? 'fail' : 'na') : ''; });
+    mark();
   }));
-  $('#itNA').onchange = e => { d.na = e.target.checked; mark(); };
-  ['equip', 'link', 'obs', 'act'].forEach(k => { const el = $('#' + k); if (el) el.oninput = () => { d[k] = el.value; S.dirty = true; }; });
+  upd();
+  return upd;
+}
+
+function amendCardHtml(b, mac) {
+  const it = b.it, d = b.d, am = d.amends || [];
+  const saved = S.items[it.id];
+  if (!(saved && evaluateItem(it, mac, saved).status === 'fail') && !am.length) return '';
+  const list = am.length ? `<table class="tbl"><tr><th>#</th><th>Data</th><th>Físico(s)</th><th>Resultado</th><th></th></tr>
+    ${am.map((a, i) => { const ev = evaluateItem(it, mac, a); return `<tr><td>${i + 1}</td><td>${brDate(a.date)}</td><td>${fisChips(a.physicist)}</td>
+      <td>${pill(ev.status)}${ev.metric !== null ? ` <b>${fmt(ev.metric)} ${unitOf(it)}</b>` : ''}</td><td><button type="button" data-act="amedit" data-i="${i}">Abrir</button></td></tr>`; }).join('')}</table>` : '<p class="muted">Nenhuma releitura registrada ainda.</p>';
+  let ed = '';
+  if (b.am !== null) {
+    const a = b.amData;
+    ed = `<div class="amed"><h4>${b.am < am.length ? `Releitura ${b.am + 1}` : 'Nova releitura'}</h4>
+      <div class="form4"><label>Data da releitura<input type="date" data-amk="date" value="${esc(a.date)}"></label>
+      <div class="fisw"><span class="lbl">Físico(s) da releitura</span><div class="chips amfis"></div></div></div>
+      ${a.only ? `<p class="muted">Mostrando só ${a.only.length === 1 ? 'a linha reprovada' : 'as ' + a.only.length + ' linhas reprovadas'} na medida original. <button type="button" class="link" data-act="amall">Mostrar todas as linhas</button></p>` : ''}
+      <div class="ambody">${buildBody(it, mac, a, false)}</div>
+      <div class="form2">${it.m.k === 'grid' ? `<label>Equipamento<input data-amk="equip" value="${esc(a.equip)}"></label>` : ''}<label>Link da evidência<input data-amk="link" value="${esc(a.link)}"></label></div>
+      <label>Observações<textarea rows="2" data-amk="obs">${esc(a.obs)}</textarea></label>
+      <label class="amActW">Ação tomada (obrigatória se a releitura também for reprovada)<textarea rows="2" data-amk="act">${esc(a.act)}</textarea></label>
+      <div class="amsum"></div>
+      <div class="row"><button type="button" class="pri" data-act="amsave">Salvar releitura</button><button type="button" data-act="amcancel">Cancelar</button>
+      ${b.am < am.length ? '<button type="button" class="danger" data-act="amdel">Excluir releitura</button>' : ''}</div></div>`;
+  }
+  return `<section class="card amend"><h3>Releituras (remedição dos itens reprovados)</h3>
+    <p class="muted">Registre aqui a nova medida feita após a correção. O resultado original continua no histórico; o relatório de releituras traz só estas medidas.</p>
+    ${list}${b.am === null ? '<button type="button" class="pri" data-act="amnew">+ Nova releitura</button>' : ed}</section>`;
+}
+
+function vItem() {
+  if (!S.page || !S.page.length) return nav('session');
+  const mac = machineOf(S.sess.machine), ro = S.sess.status === 'finalizada', sm = sessionSummary(), P = S.page;
+  const maxIdx = Math.max(...P.map(b => sm.list.findIndex(x => x.id === b.it.id)));
+  const nextIt = sm.list.slice(maxIdx + 1).find(x => !P.some(b => b.it.id === x.id));
+  const posCls = id => { const st = S.items[id] ? effStatus(CATALOG.find(i => i.id === id), mac, S.items[id]) : 'empty'; return st === 'ok' || st === 'fixed' ? 'ok' : st === 'fail' || st === 'redo' ? 'fail' : ''; };
+  $('#main').innerHTML = `<div class="pagehead"><button class="link" id="back">← ${FREQ[S.sess.freq]} · ${esc(S.sess.machine)}</button>
+    ${P.length > 1 ? `<span class="muted">${P.length} testes feitos em conjunto: ${P.map(b => `<a href="#blk-${b.it.id}">${b.it.id}</a>`).join(' + ')}</span>` : ''}</div>` +
+  P.map((b, i) => {
+    const it = b.it, d = b.d, last = i === P.length - 1, idx = sm.list.findIndex(x => x.id === it.id);
+    return `<div class="blk" data-b="${i}" id="blk-${it.id}">
+    <section class="card head">
+      <h2><span class="iid">${it.id}</span> ${esc(it.n)}<span class="pos ${posCls(it.id)}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
+      ${itemInfoHtml(it)}
+      <div class="sum"></div>
+    </section>
+    <section class="card mb">
+      <label class="inl"><input type="checkbox" class="itNA" ${d.na ? 'checked' : ''} ${ro ? 'disabled' : ''}> Item não realizado / não aplicável nesta sessão</label>
+      ${buildBody(it, mac, d, ro)}
+    </section>
+    <section class="card notes">
+      <div class="form2">
+        ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input data-k="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
+        <label>Link da evidência (arquivo/pasta no Drive)<input data-k="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
+      </div>
+      <label>Observações<textarea data-k="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
+      <label class="actW">Ação tomada (obrigatória se reprovado)<textarea data-k="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
+      <label class="inl redoW"><input type="checkbox" data-k="redo" ${d.redo ? 'checked' : ''}> <b>Esta medida será refeita</b> (releitura pendente; registre a nova medida depois, pela sessão)</label>
+      <div class="row">
+        ${ro ? '<span class="muted">Sessão finalizada: reabra para editar o resultado original. Releituras podem ser registradas abaixo.</span>' :
+          `<button type="button" class="pri" data-act="save">Salvar</button>${last ? (nextIt ? '<button type="button" data-act="next">Salvar e próximo →</button>' : '<button type="button" data-act="back">Salvar e voltar ao resumo da sessão</button>') : ''}`}
+        ${b.hist.length && it.m.k === 'grid' && !ro ? '<button type="button" data-act="copy">Copiar valores da última sessão</button>' : ''}
+      </div>
+    </section>
+    ${amendCardHtml(b, mac)}
+    <section class="card"><h3>Histórico deste item — ${esc(S.sess.machine)}</h3><div class="hist"></div></section>
+    </div>`;
+  }).join('');
+
   $('#back').onclick = () => nav('session');
-  const save = async next => {
-    const ev = evaluateItem(it, mac, d);
-    if (ev.status === 'fail' && !(d.act || '').trim()) { toast('Descreva a ação tomada para o item reprovado', true); $('#act').focus(); return; }
-    d.savedAt = new Date().toISOString();
-    await call(API.saveItem(S.sess.id, it.id, d, flattenItem(S.sess, it, mac, d)), 'Falha ao salvar');
-    S.items[it.id] = JSON.parse(JSON.stringify(d)); S.dirty = false;
-    const sm2 = sessionSummary(); Object.assign(S.sess, { ok: sm2.ok, fail: sm2.fail, done: sm2.done, total: sm2.total });
-    await call(API.upsertSession(S.sess));
-    toast('Salvo');
-    if (next === 'back') { S.view = 'session'; render(); } else if (next) openItem(sm2.list[idx + 1].id); else render();
-  };
-  const sb = $('#save'); if (sb) sb.onclick = () => save(false);
-  const sn = $('#saveNext'); if (sn) sn.onclick = () => save(true);
-  const sbk = $('#saveBack'); if (sbk) sbk.onclick = () => save('back');
-  const cl = $('#copyLast'); if (cl) cl.onclick = () => {
-    const last = S.hist[S.hist.length - 1]; if (!last) return;
-    S.data = { ...JSON.parse(JSON.stringify(last.data)), obs: '', act: '', link: '' }; S.dirty = true; vItemKeep();
-  };
-  upd(); bindXrefs();
-  $('#hist').innerHTML = histBlock(it, mac, [...S.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }]);
+  const setDirty = b => { b.dirty = true; S.dirty = true; };
+  P.forEach((b, i) => {
+    const it = b.it, d = b.d, root = document.querySelector(`.blk[data-b="${i}"]`);
+    const redoW = root.querySelector('.redoW');
+    bindBody(root.querySelector('.mb'), it, mac, d, {
+      sum: root.querySelector('.sum'), actW: root.querySelector('.actW'), onDirty: () => setDirty(b),
+      onEval: ev => { redoW.style.display = ev.status === 'fail' || d.redo ? '' : 'none'; }
+    });
+    root.querySelector('.itNA').onchange = e => { d.na = e.target.checked; setDirty(b); vItemKeep(); };
+    root.querySelectorAll('.notes [data-k]').forEach(el => {
+      if (el.dataset.k === 'redo') el.onchange = async () => {
+        d.redo = el.checked;
+        if (S.items[it.id]) { S.items[it.id].redo = d.redo; await persist(b, mac, true); vItemKeep(); } else setDirty(b);
+      };
+      else el.oninput = () => { d[el.dataset.k] = el.value; setDirty(b); };
+    });
+    root.querySelectorAll('.notes [data-act]').forEach(btn => btn.onclick = async () => {
+      const a = btn.dataset.act;
+      if (a === 'copy') {
+        const last = b.hist[b.hist.length - 1]; if (!last) return;
+        const keep = { amends: d.amends };
+        b.d = { ...clone(last.data), obs: '', act: '', link: '', redo: false, ...keep }; delete b.d.amends; if (keep.amends) b.d.amends = keep.amends;
+        setDirty(b); return vItemKeep();
+      }
+      if (a === 'save') { if (await saveBlock(b, mac)) vItemKeep(); return; }
+      for (const x of P) if (x.dirty || !S.items[x.it.id]) { if (!(await saveBlock(x, mac))) return; }
+      if (a === 'next') openItem(nextIt.id); else { S.view = 'session'; render(); }
+    });
+    bindAmend(root, b, mac);
+    const hist = [...b.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }];
+    root.querySelector('.hist').innerHTML = histBlock(it, mac, hist);
+  });
+  bindXrefs();
+  if (S.focus) { const el = document.getElementById('blk-' + S.focus); S.focus = null; if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 0); }
 }
 function vItemKeep() { const y = window.scrollY; vItem(); window.scrollTo(0, y); }
+
+async function persist(b, mac, quiet) {
+  b.d.savedAt = new Date().toISOString();
+  await call(API.saveItem(S.sess.id, b.it.id, b.d, flattenItem(S.sess, b.it, mac, b.d)), 'Falha ao salvar');
+  S.items[b.it.id] = clone(b.d); b.dirty = false; S.dirty = S.page.some(x => x.dirty);
+  const sm = sessionSummary();
+  Object.assign(S.sess, { ok: sm.ok, fail: sm.fail, done: sm.done, total: sm.total, redo: sm.redo, fixed: sm.fixed });
+  await call(API.upsertSession(S.sess));
+  if (!quiet) toast('Salvo');
+}
+async function saveBlock(b, mac) {
+  const ev = evaluateItem(b.it, mac, b.d);
+  if (ev.status === 'fail' && !(b.d.act || '').trim()) {
+    toast(`${b.it.id}: descreva a ação tomada para o item reprovado`, true);
+    const el = document.querySelector(`#blk-${b.it.id} [data-k="act"]`); if (el) el.focus(); return false;
+  }
+  if (ev.status !== 'fail' && !(b.d.amends || []).length) b.d.redo = false;
+  await persist(b, mac);
+  return true;
+}
+
+function bindAmend(root, b, mac) {
+  const card = root.querySelector('.amend'); if (!card) return;
+  const it = b.it;
+  card.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async () => {
+    const a = btn.dataset.act;
+    if (a === 'amnew') {
+      const lf = LS.get('qa_lastfis', []);
+      b.am = (b.d.amends || []).length;
+      b.amData = prefillRefs(it, mac, b.d, { date: today(), physicist: (Array.isArray(lf) ? lf : splitFis(lf)).join('; '), equip: b.d.equip || '' });
+      // por padrão, remede só o que reprovou na medida original
+      const orig = evaluateItem(it, mac, b.d);
+      const failed = orig.rows.filter(r => r.pass === false).map(r => r.key);
+      if (failed.length && failed.length < orig.rows.length) b.amData.only = failed;
+      if (b.d.shared) b.amData.shared = Object.fromEntries(Object.entries(b.d.shared).filter(([k]) => k.endsWith('_u')));
+      return vItemKeep();
+    }
+    if (a === 'amedit') { b.am = +btn.dataset.i; b.amData = clone(b.d.amends[b.am]); return vItemKeep(); }
+    if (a === 'amall') { delete b.amData.only; return vItemKeep(); }
+    if (a === 'amcancel') { b.am = null; b.amData = null; return vItemKeep(); }
+    if (a === 'amdel') {
+      if (!(await ask(`Excluir a releitura ${b.am + 1} deste teste?`, 'Excluir'))) return;
+      b.d.amends.splice(b.am, 1); b.am = null; b.amData = null;
+      await persist(b, mac); return vItemKeep();
+    }
+    if (a === 'amsave') {
+      const ad = b.amData;
+      ad.physicist = b.amGetFis().join('; ');
+      if (!ad.date) return toast('Informe a data da releitura', true);
+      if (!ad.physicist) return toast('Informe o físico da releitura', true);
+      const ev = evaluateItem(it, mac, ad);
+      if (ev.status === 'empty') return toast('Preencha a nova medida antes de salvar', true);
+      if (ev.status === 'fail' && !(ad.act || '').trim()) { toast('A releitura também foi reprovada: descreva a ação tomada', true); card.querySelector('[data-amk="act"]').focus(); return; }
+      ad.savedAt = new Date().toISOString();
+      b.d.amends = b.d.amends || []; b.d.amends[b.am] = clone(ad);
+      if (S.items[it.id]) S.items[it.id].amends = b.d.amends;
+      b.am = null; b.amData = null;
+      const wasDirty = b.dirty;
+      // em sessão finalizada, só a releitura muda; em rascunho, salva o item inteiro
+      if (S.sess.status === 'finalizada' || !wasDirty) { const keep = b.d; b.d = Object.assign(clone(S.items[it.id] || keep), { amends: keep.amends, redo: keep.redo }); }
+      await persist(b, mac); toast('Releitura salva'); return vItemKeep();
+    }
+  });
+  const ed = card.querySelector('.amed'); if (!ed) return;
+  const ad = b.amData;
+  b.amGetFis = chipInput(ed.querySelector('.amfis'), splitFis(ad.physicist));
+  ed.querySelectorAll('[data-amk]').forEach(el => el.oninput = () => { ad[el.dataset.amk] = el.value; });
+  bindBody(ed.querySelector('.ambody'), it, mac, ad, {
+    sum: ed.querySelector('.amsum'), actW: ed.querySelector('.amActW'), onDirty: () => { S.dirty = true; }
+  });
+}
 
 /* ------------------------ gráficos de tendência ------------------------ */
 const PAL = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#475569', '#ea580c'];
@@ -375,14 +548,17 @@ function lineChart(series, tol, unit) {
 function histSeries(it, mac, hist) {
   const map = {};
   hist.forEach(h => {
-    const ev = evaluateItem(it, mac, h.data);
-    ev.rows.forEach(r => { if (r.v !== null && r.v !== undefined && !r.na) (map[r.key] = map[r.key] || []).push({ x: h.date, y: r.v }); });
+    [{ date: h.date, data: h.data }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a }))].forEach(p => {
+      evaluateItem(it, mac, p.data).rows.forEach(r => { if (r.v !== null && r.v !== undefined && !r.na) (map[r.key] = map[r.key] || []).push({ x: p.date, y: r.v }); });
+    });
   });
+  Object.values(map).forEach(pts => pts.sort((a, b) => a.x < b.x ? -1 : 1));
   return Object.entries(map).map(([name, pts]) => ({ name, pts }));
 }
 function histBlock(it, mac, hist) {
   if (it.m.k === 'check') {
-    return hist.length ? `<table class="tbl">${hist.slice(-15).reverse().map(h => `<tr><td>${brDate(h.date)}${h.cur ? ' (atual)' : ''}</td><td>${pill(evaluateItem(it, mac, h.data).status)}</td><td>${esc(h.data.obs || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem registros.</p>';
+    const ent = hist.flatMap(h => [{ date: h.date, data: h.data, cur: h.cur }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a, am: 1 }))]).sort((a, b) => a.date < b.date ? -1 : 1);
+    return ent.length ? `<table class="tbl">${ent.slice(-15).reverse().map(h => `<tr><td>${brDate(h.date)}${h.cur ? ' (atual)' : ''}${h.am ? ' (releitura)' : ''}</td><td>${pill(evaluateItem(it, mac, h.data).status)}</td><td>${esc(h.data.obs || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem registros.</p>';
   }
   const series = histSeries(it, mac, hist);
   const tols = expandRows(it, mac).map(r => r.tol).filter(t => t !== null && t !== undefined);
@@ -446,8 +622,30 @@ function vCfg() {
     ${Object.entries(FREQ).map(([f, fn]) => `<details><summary>${fn} (${CATALOG.filter(i => i.f === f).length})</summary>
       ${CATALOG.filter(i => i.f === f).map(i => `<label class="inl"><input type="checkbox" data-ap="${i.id}" ${(c.ap[i.id] ?? (i.req ? true : i.ap)) ? 'checked' : ''}> <span class="iid">${i.id}</span> ${esc(i.n)}${i.req ? ` <small class="muted">(depende do recurso: ${i.req.map(r => r === 'ele' ? 'elétrons' : CAPS.find(x => x.k === r).l).join(' ou ')})</small>` : ''}</label>`).join('')}</details>`).join('')}
     </section>
+    <section class="card"><h3>Testes feitos em conjunto</h3><p class="muted">Testes do mesmo grupo abrem na mesma página (ex.: output mensal + câmara monitora de backup, medidos na mesma montagem). Cada teste tem seu botão Salvar; "Salvar e próximo" fica só no último teste da página e salva todos.</p>
+    <div id="grps"></div><button id="addG">+ Grupo</button></section>
     <section class="card row"><button class="pri" id="cSave">Salvar configurações</button>
     ${IS_GAS ? '' : '<button id="exp">Exportar backup (JSON)</button><label class="btn">Importar backup<input type="file" id="imp" accept=".json" hidden></label>'}</section>`;
+  const groups = clone(c.groups || []);
+  const drawGroups = () => {
+    const used = new Set(groups.flat());
+    $('#grps').innerHTML = groups.map((g, gi) => {
+      const f = g.length ? CATALOG.find(i => i.id === g[0]).f : null;
+      const opts = Object.entries(FREQ).filter(([k]) => !f || k === f).map(([k, fn]) => `<optgroup label="${fn}">${CATALOG.filter(i => i.f === k && !used.has(i.id)).map(i => `<option value="${i.id}">${i.id} — ${esc(i.n)}</option>`).join('')}</optgroup>`).join('');
+      return `<div class="grprow" data-gi="${gi}"><span class="glabel">Grupo ${gi + 1}${f ? ' · ' + FREQ[f] : ''}</span>
+        ${g.map(id => `<span class="chip" title="${esc(CATALOG.find(i => i.id === id).n)}">${id}<button type="button" data-gx="${id}" title="Remover">×</button></span>`).join('')}
+        <select data-gadd><option value="">+ adicionar teste…</option>${opts}</select>
+        <button type="button" class="danger" data-grm>Remover grupo</button>${g.length < 2 ? '<small class="muted">(precisa de ao menos 2 testes)</small>' : ''}</div>`;
+    }).join('') || '<p class="muted">Nenhum grupo.</p>';
+    $('#grps').querySelectorAll('.grprow').forEach(row => {
+      const g = groups[+row.dataset.gi];
+      row.querySelector('[data-gadd]').onchange = e => { if (e.target.value) { g.push(e.target.value); drawGroups(); } };
+      row.querySelector('[data-grm]').onclick = () => { groups.splice(+row.dataset.gi, 1); drawGroups(); };
+      row.querySelectorAll('[data-gx]').forEach(b => b.onclick = () => { g.splice(g.indexOf(b.dataset.gx), 1); drawGroups(); });
+    });
+  };
+  drawGroups();
+  $('#addG').onclick = () => { groups.push([]); drawGroups(); };
   $('#addM').onclick = () => { $('#macs').insertAdjacentHTML('beforeend', macRow({ name: 'Nova máquina', model: '', cls: 1, photons: ['6X'], electrons: [] }, Date.now())); };
   $('#macs').onclick = e => { if (e.target.dataset.rm !== undefined) e.target.closest('tr').remove(); };
   $('#macs').onchange = e => { if (e.target.dataset.k === 'cls') { const mod = e.target.closest('tr').querySelector('[data-cap="mod"]'); if (+e.target.value === 0) mod.checked = false; else mod.checked = true; } };
@@ -460,7 +658,7 @@ function vCfg() {
     }).filter(m => m.name);
     if (!machines.length) return toast('Cadastre ao menos uma máquina', true);
     const ap = {}; document.querySelectorAll('[data-ap]').forEach(cb => { const it = CATALOG.find(i => i.id === cb.dataset.ap); if (cb.checked !== (it.req ? true : it.ap)) ap[it.id] = cb.checked; });
-    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap };
+    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap, groups: groups.filter(g => g.length >= 2) };
     await call(API.saveConfig(S.cfg)); toast('Configurações salvas'); render();
   };
   const ex = $('#exp'); if (ex) ex.onclick = async () => {
@@ -474,49 +672,92 @@ function vCfg() {
 }
 
 /* ------------------------------ relatório ------------------------------ */
+const RS = {
+  td: 'style="border:1px solid #999;padding:3px 5px;font-size:9pt"',
+  th: 'style="border:1px solid #999;padding:3px 5px;font-size:9pt;background:#e8edf3;text-align:left"',
+  tdc: c => `style="border:1px solid #999;padding:3px 5px;font-size:9pt;color:${c};font-weight:bold"`,
+  col: st => ({ ok: '#0a7a3d', fixed: '#0a7a3d', fail: '#b91c1c', redo: '#a16207', partial: '#a16207', empty: '#555', na: '#555' }[st])
+};
+/* tabela de medidas + observações de um registro (original ou releitura) */
+function detailHtml(it, mac, d) {
+  const { td, th, tdc } = RS, ev = evaluateItem(it, mac, d);
+  let h = '';
+  if (ev.rows.length && it.m.k === 'grid') {
+    const flds = fieldsOf(it);
+    h += `<table style="border-collapse:collapse;width:100%;margin-top:4px"><tr><th ${th}>Linha</th>${flds.map(f => `<th ${th}>${esc(f.l)}${f.units ? ' (' + esc((d.shared || {})[f.k + '_u'] || 'kPa') + ')' : ''}</th>`).join('')}<th ${th}>Resultado</th><th ${th}>Tol.</th><th ${th}>Status</th></tr>
+      ${ev.rows.map(r => { const v = Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {}); return `<tr><td ${td}>${esc(r.key)}</td>${flds.map(f => `<td ${td}>${esc(v[f.k] ?? '')}</td>`).join('')}
+      <td ${td}>${r.v === null || r.v === undefined ? '' : fmt(r.v) + ' ' + unitOf(it)}</td><td ${td}>${r.tol ?? ''}</td>
+      <td ${tdc(r.na ? '#555' : r.pass === false ? '#b91c1c' : '#0a7a3d')}>${r.na ? 'N/A' : r.pass === null ? '' : r.pass ? 'OK' : 'FALHA'}</td></tr>`; }).join('')}</table>`;
+  } else if (ev.rows.length) {
+    h += `<table style="border-collapse:collapse;width:100%;margin-top:4px">${ev.rows.map(r => `<tr><td ${td}>${esc(r.label)}</td><td ${td}>${esc(r.check || 'Pendente')}</td></tr>`).join('')}</table>`;
+  }
+  if (d.equip) h += `<p style="font-size:9pt;margin:3px 0">Equipamento: ${esc(d.equip)}</p>`;
+  if (d.obs) h += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
+  if (d.act) h += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
+  if (d.link) h += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+  return h;
+}
+const signHtml = names => `<table style="width:100%;margin-top:40px"><tr>${names.map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
+  <td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>Revisão / Supervisão</td></tr></table>`;
+
 function reportHTML() {
-  const s = S.sess, mac = machineOf(s.machine), sm = sessionSummary();
-  const td = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt"';
-  const th = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt;background:#e8edf3;text-align:left"';
-  const tdc = c => `style="border:1px solid #999;padding:3px 5px;font-size:9pt;color:${c};font-weight:bold"`;
-  const col = st => ({ ok: '#0a7a3d', fail: '#b91c1c', partial: '#a16207', empty: '#555', na: '#555' }[st]);
+  const s = S.sess, mac = machineOf(s.machine), sm = sessionSummary(), { td, th, tdc, col } = RS;
   let det = '';
   sm.list.forEach(it => {
     const d = S.items[it.id] || {}, ev = evaluateItem(it, mac, d);
     det += `<h3 style="font-size:11pt;margin:14px 0 4px">${it.id} — ${esc(it.n)} <span style="color:${col(ev.status)}">[${STATUS_TXT[ev.status]}]</span></h3>
-      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}${d.equip ? ' · Equip.: ' + esc(d.equip) : ''}</div>`;
-    if (ev.rows.length && it.m.k === 'grid') {
-      const flds = fieldsOf(it);
-      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px"><tr><th ${th}>Linha</th>${flds.map(f => `<th ${th}>${esc(f.l)}${f.units ? ' (' + esc((d.shared || {})[f.k + '_u'] || 'kPa') + ')' : ''}</th>`).join('')}<th ${th}>Resultado</th><th ${th}>Tol.</th><th ${th}>Status</th></tr>
-        ${ev.rows.map(r => { const v = Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {}); return `<tr><td ${td}>${esc(r.key)}</td>${flds.map(f => `<td ${td}>${esc(v[f.k] ?? '')}</td>`).join('')}
-        <td ${td}>${r.v === null || r.v === undefined ? '' : fmt(r.v) + ' ' + unitOf(it)}</td><td ${td}>${r.tol ?? ''}</td>
-        <td ${tdc(r.na ? '#555' : r.pass === false ? '#b91c1c' : '#0a7a3d')}>${r.na ? 'N/A' : r.pass === null ? '' : r.pass ? 'OK' : 'FALHA'}</td></tr>`; }).join('')}</table>`;
-    } else if (ev.rows.length) {
-      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px">${ev.rows.map(r => `<tr><td ${td}>${esc(r.label)}</td><td ${td}>${esc(r.check || 'Pendente')}</td></tr>`).join('')}</table>`;
-    }
-    if (d.obs) det += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
-    if (d.act) det += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
-    if (d.link) det += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}</div>${detailHtml(it, mac, d)}`;
+    if (d.redo && ev.status === 'fail') det += `<p style="font-size:9pt;margin:3px 0;color:#a16207">Medida marcada para releitura.</p>`;
   });
   return `<html><head><meta charset="utf-8"><title>QA ${FREQ[s.freq]} ${s.machine} ${s.date}</title></head><body style="font-family:Arial,sans-serif;color:#111">
   <h1 style="font-size:15pt;margin:0">${esc(S.cfg.inst)}</h1>
   <h2 style="font-size:13pt;margin:4px 0 10px">Relatório de Controle de Qualidade — ${FREQ[s.freq]} · AAPM PG 8.b / TG-198</h2>
   <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>Data</th><td ${td}>${brDate(s.date)}</td></tr>
   <tr><th ${th}>Físico(s)</th><td ${td}>${splitFis(s.physicist).map(esc).join(' · ')}</td><th ${th}>Situação</th><td ${td}>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td></tr>
-  <tr><th ${th}>Resumo</th><td ${td} colspan="3">${sm.done}/${sm.total} itens concluídos · ${sm.ok} aprovados · <b style="color:#b91c1c">${sm.fail} reprovados</b></td></tr></table>
+  <tr><th ${th}>Resumo</th><td ${td} colspan="3">${sm.done}/${sm.total} itens concluídos · ${sm.ok} aprovados · <b style="color:#b91c1c">${sm.fail} reprovados</b>${sm.redo ? ` · ${sm.redo} com releitura pendente` : ''}</td></tr></table>
   <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Item</th><th ${th}>Teste</th><th ${th}>Grupo</th><th ${th}>Maior desvio</th><th ${th}>Status</th></tr>
   ${sm.list.map(it => { const ev = evaluateItem(it, mac, S.items[it.id]); return `<tr><td ${td}>${it.id}</td><td ${td}>${esc(it.n)}</td><td ${td}>${esc(it.g)}</td><td ${td}>${ev.metric === null ? '' : fmt(ev.metric) + ' ' + unitOf(it)}</td><td ${tdc(col(ev.status))}>${STATUS_TXT[ev.status]}</td></tr>`; }).join('')}</table>
   <h2 style="font-size:12pt;margin-top:18px">Detalhamento</h2>${det}
-  <table style="width:100%;margin-top:40px"><tr>${splitFis(s.physicist).map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
-  <td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>Revisão / Supervisão</td></tr></table>
+  ${signHtml(splitFis(s.physicist))}
   <p style="font-size:7.5pt;color:#666;margin-top:20px">Gerado em ${new Date().toLocaleString('pt-BR')} · ID da sessão ${s.id}</p></body></html>`;
 }
-async function makeReport() {
-  const html = reportHTML();
+
+/* relatório só com as releituras (anexo ao relatório original da sessão) */
+function amendReportHTML() {
+  const s = S.sess, mac = machineOf(s.machine), sm = sessionSummary(), { td, th, tdc, col } = RS;
+  const names = new Set();
+  let det = '', resumo = '';
+  sm.amends.forEach(it => {
+    const d = S.items[it.id], o = evaluateItem(it, mac, d), st = effStatus(it, mac, d);
+    resumo += `<tr><td ${td}>${it.id}</td><td ${td}>${esc(it.n)}</td><td ${tdc(col(o.status))}>${STATUS_TXT[o.status]}${o.metric !== null ? ' (' + fmt(o.metric) + ' ' + unitOf(it) + ')' : ''}</td>
+      <td ${td}>${d.amends.length}</td><td ${tdc(col(st))}>${STATUS_TXT[st]}</td></tr>`;
+    det += `<h3 style="font-size:11pt;margin:16px 0 4px">${it.id} — ${esc(it.n)}</h3>
+      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}</div>
+      <p style="font-size:9pt;margin:4px 0">Resultado original (${brDate(s.date)}): <b style="color:${col(o.status)}">${STATUS_TXT[o.status]}</b>${o.metric !== null ? ` · maior desvio ${fmt(o.metric)} ${unitOf(it)}` : ''}${d.act ? ` · ação tomada: ${esc(d.act)}` : ''}</p>`;
+    d.amends.forEach((a, i) => {
+      splitFis(a.physicist).forEach(n => names.add(n));
+      const ev = evaluateItem(it, mac, a);
+      det += `<h4 style="font-size:10pt;margin:10px 0 2px">Releitura ${i + 1} — ${brDate(a.date)} — ${splitFis(a.physicist).map(esc).join(', ')} <span style="color:${col(ev.status)}">[${STATUS_TXT[ev.status]}]</span></h4>${detailHtml(it, mac, a)}`;
+    });
+  });
+  return `<html><head><meta charset="utf-8"><title>Releituras QA ${FREQ[s.freq]} ${s.machine} ${s.date}</title></head><body style="font-family:Arial,sans-serif;color:#111">
+  <h1 style="font-size:15pt;margin:0">${esc(S.cfg.inst)}</h1>
+  <h2 style="font-size:13pt;margin:4px 0 10px">Relatório de Releituras — QA ${FREQ[s.freq]} de ${brDate(s.date)} · AAPM PG 8.b / TG-198</h2>
+  <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>Sessão original</th><td ${td}>${brDate(s.date)} · ${splitFis(s.physicist).map(esc).join(' · ')}</td></tr></table>
+  <p style="font-size:9pt">Este relatório complementa o relatório da sessão original e contém apenas as remedições dos itens reprovados.</p>
+  <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Item</th><th ${th}>Teste</th><th ${th}>Original</th><th ${th}>Releituras</th><th ${th}>Situação atual</th></tr>${resumo}</table>
+  <h2 style="font-size:12pt;margin-top:18px">Detalhamento</h2>${det}
+  ${signHtml([...names])}
+  <p style="font-size:7.5pt;color:#666;margin-top:20px">Gerado em ${new Date().toLocaleString('pt-BR')} · ID da sessão ${s.id}</p></body></html>`;
+}
+
+async function makeReport(amend) {
+  const html = amend ? amendReportHTML() : reportHTML();
   if (IS_GAS) {
-    const name = `QA_${FREQ[S.sess.freq]}_${S.sess.machine}_${S.sess.date}`.replace(/[^\w\-À-ú]+/g, '_');
-    const url = await call(API.savePdf(html, name, S.sess.id), 'Falha ao gerar PDF');
-    S.sess.report = url; toast('PDF salvo no Drive'); window.open(url, '_blank'); render();
+    const name = `QA_${amend ? 'Releituras_' : ''}${FREQ[S.sess.freq]}_${S.sess.machine}_${S.sess.date}`.replace(/[^\w\-À-ú]+/g, '_');
+    const field = amend ? 'amendReport' : 'report';
+    const url = await call(API.savePdf(html, name, S.sess.id, field), 'Falha ao gerar PDF');
+    S.sess[field] = url; toast('PDF salvo no Drive'); window.open(url, '_blank'); render();
   } else {
     const ov = document.createElement('div'); ov.className = 'modal rep';
     ov.innerHTML = `<div class="box"><div class="row"><button class="pri" data-p>Imprimir / salvar PDF</button><button data-c>Fechar</button></div><iframe></iframe></div>`;

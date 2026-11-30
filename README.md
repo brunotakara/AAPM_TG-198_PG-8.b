@@ -21,9 +21,11 @@ Todo o histórico fica guardado numa Planilha Google.
   - checklists funcionais.
 - **"Como realizar"** em cada teste: resumo do procedimento indicando a fonte (TG-198 / PG 8.b). Os testes citados no texto são clicáveis.
 - **Tolerâncias por classe de máquina** (nIMRT (3D) / IMRT-VMAT / SRS-SBRT) e **recursos por máquina** (IMRT/VMAT, gating, cunhas, TBI…). Os testes que não se aplicam somem da sessão.
+- **Testes feitos em conjunto** (ex.: output mensal + câmara monitora de backup) abrem na mesma página. Os grupos são configuráveis.
+- **Releituras**: um item reprovado pode ser marcado como "será refeito". Depois, pela sessão (ou pela tabela "Último QA concluído" no Início), registra-se a remedição, só das linhas reprovadas, e gera-se um relatório de releituras separado. O original fica preservado no histórico.
 - **Baselines** pré-preenchidos com o último registro da máquina. **Gráficos de tendência** com faixa de tolerância.
 - **Relatório PDF** por sessão, salvo no Google Drive, com assinatura de cada físico responsável.
-- **Base pronta para BI**: a aba `Resultados` tem uma linha por medida (fonte para o Looker Studio).
+- **Base pronta para BI**: a aba `Resultados` tem uma linha por medida, com a coluna `releitura` identificando as remedições (fonte para o Looker Studio).
 
 ## Estrutura
 

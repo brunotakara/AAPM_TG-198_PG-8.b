@@ -14,9 +14,9 @@ const SH = {
   ITENS: 'Itens',
   RES: 'Resultados'
 };
-const SESS_COLS = ['id', 'date', 'machine', 'freq', 'physicist', 'status', 'ok', 'fail', 'done', 'total', 'report', 'updatedAt'];
+const SESS_COLS = ['id', 'date', 'machine', 'freq', 'physicist', 'status', 'ok', 'fail', 'done', 'total', 'report', 'updatedAt', 'redo', 'fixed', 'amendReport'];
 const ITEM_COLS = ['sessionId', 'itemId', 'json', 'updatedAt'];
-const RES_COLS = ['sessao_id', 'data', 'maquina', 'frequencia', 'fisico', 'item_id', 'grupo', 'teste', 'linha', 'valor', 'unidade', 'tolerancia', 'status', 'campos_json'];
+const RES_COLS = ['sessao_id', 'data', 'maquina', 'frequencia', 'fisico', 'item_id', 'grupo', 'teste', 'linha', 'valor', 'unidade', 'tolerancia', 'status', 'campos_json', 'releitura'];
 
 /* ------------------------------ web app ------------------------------ */
 function doGet() {
@@ -54,6 +54,11 @@ function sheet_(name, cols) {
       sh.getRange('A:Z').setNumberFormat('@'); // texto puro: evita conversão automática de datas
       if (name === SH.RES) sh.getRange('J:J').setNumberFormat('0.0000');
     }
+  } else if (cols && sh.getLastColumn() < cols.length) {
+    // versões novas acrescentam colunas: completa o cabeçalho sem mexer nos dados
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#dbe5f1');
+    sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');
+    if (name === SH.RES) sh.getRange('J:J').setNumberFormat('0.0000');
   }
   return sh;
 }
@@ -95,7 +100,7 @@ function saveConfig(cfg) {
 function listSessions() {
   return rows_(sheet_(SH.SESS, SESS_COLS)).map(r => {
     const o = {}; SESS_COLS.forEach((c, i) => o[c] = r[i]);
-    ['ok', 'fail', 'done', 'total'].forEach(k => o[k] = +o[k] || 0);
+    ['ok', 'fail', 'done', 'total', 'redo', 'fixed'].forEach(k => o[k] = +o[k] || 0);
     return o;
   });
 }
@@ -174,13 +179,14 @@ function reportFolder_() {
   return f;
 }
 
-function savePdf(html, name, sid) {
+function savePdf(html, name, sid, field) {
+  field = field === 'amendReport' ? 'amendReport' : 'report';
   const blob = Utilities.newBlob(html, 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf');
   const file = reportFolder_().createFile(blob);
   const url = file.getUrl();
   if (sid) {
     const s = listSessions().filter(x => x.id === sid)[0];
-    if (s) { s.report = url; upsertSession(s); }
+    if (s) { s[field] = url; upsertSession(s); }
   }
   return url;
 }

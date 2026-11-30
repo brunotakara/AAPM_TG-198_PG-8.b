@@ -9,7 +9,8 @@ const DEFAULT_CFG = {
   inst: 'Serviço de Radioterapia',
   machines: [{ name: 'Linac 1', model: '', cls: 1, photons: ['6X', '10X', '6FFF', '10FFF'], electrons: ['6 MeV', '9 MeV', '12 MeV', '15 MeV', '18 MeV'] }],
   physicists: [],
-  ap: {}
+  ap: {},
+  groups: [['M-DOS-01', 'M-DOS-02']]
 };
 
 const gas = name => (...args) => new Promise((res, rej) =>

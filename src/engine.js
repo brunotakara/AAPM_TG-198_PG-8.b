@@ -130,12 +130,22 @@ function expandRows(item, machine) {
 function fieldsOf(item) { return item.m.fields || CALCS[item.m.calc].fields; }
 function unitOf(item) { return item.m.unit ?? CALCS[item.m.calc].unit; }
 
+/* Linhas visíveis de um registro. Uma releitura pode limitar-se às linhas reprovadas (data.only);
+   no cálculo normalizado (linearidade, gantry, taxa) mantém a linha de referência do grupo. */
+function rowsFor(item, machine, data) {
+  const rows = expandRows(item, machine), only = data && data.only;
+  if (!only || !only.length) return rows;
+  const groups = new Set(rows.filter(r => only.includes(r.key)).map(r => r.group));
+  return rows.filter(r => only.includes(r.key) || (item.m.calc === 'norm' && groups.has(r.group) && String(r.sub) === String(item.m.refSub)));
+}
+const checksFor = (item, data) => { const l = item.m.items || ['Funcionamento'], o = data && data.only; return o && o.length ? l.filter(x => o.includes(x)) : l; };
+
 /* Avalia um item: retorna {rows, status, metric} */
 function evaluateItem(item, machine, data) {
   data = data || {};
   if (data.na) return { rows: [], status: 'na', metric: null };
   if (item.m.k === 'check') {
-    const list = item.m.items || ['Funcionamento'];
+    const list = checksFor(item, data);
     const ch = data.checks || {};
     const vals = list.map(l => ch[l] || '');
     let status = 'empty';
@@ -145,7 +155,7 @@ function evaluateItem(item, machine, data) {
     else if (vals.some(v => v)) status = 'partial';
     return { rows: list.map(l => ({ key: l, label: l, check: ch[l] || '', pass: ch[l] === 'OK' ? true : ch[l] === 'Falha' ? false : null })), status, metric: null };
   }
-  const rows = expandRows(item, machine);
+  const rows = rowsFor(item, machine, data);
   const calc = CALCS[item.m.calc];
   const rd = data.rows || {};
   const out = rows.map(r => {
@@ -170,17 +180,22 @@ function evaluateItem(item, machine, data) {
   return { rows: out, status, metric };
 }
 
-const STATUS_TXT = { ok: 'Aprovado', fail: 'Reprovado', partial: 'Incompleto', empty: 'Pendente', na: 'N/A' };
+const STATUS_TXT = { ok: 'Aprovado', fail: 'Reprovado', partial: 'Incompleto', empty: 'Pendente', na: 'N/A', redo: 'Releitura pendente', fixed: 'Corrigido (releitura)' };
 
-/* Linhas achatadas para a aba "Resultados" (fonte para BI / Looker Studio) */
+/* Linhas achatadas para a aba "Resultados" (fonte para BI / Looker Studio).
+   Última coluna: vazia para a medida original, "Releitura N" para remedições (com a data da releitura). */
 function flattenItem(session, item, machine, data) {
-  const ev = evaluateItem(item, machine, data);
-  const base = [session.id, session.date, session.machine, FREQ[session.freq], session.physicist, item.id, item.g, item.n];
-  if (!ev.rows.length) return [[...base, '(item)', '', '', '', STATUS_TXT[ev.status], '']];
-  return ev.rows.map(r => [...base, r.key,
-    r.v === null || r.v === undefined ? '' : +(+r.v).toFixed(4),
-    item.m.k === 'check' ? '' : unitOf(item),
-    r.tol ?? '',
-    r.na ? 'N/A' : item.m.k === 'check' ? (r.check || 'Pendente') : (r.pass === null ? 'Pendente' : r.pass ? 'Aprovado' : 'Reprovado'),
-    JSON.stringify(item.m.k === 'check' ? {} : (data.rows || {})[r.key] || {})]);
+  const one = (d, date, fis, tag) => {
+    const ev = evaluateItem(item, machine, d);
+    const base = [session.id, date, session.machine, FREQ[session.freq], fis, item.id, item.g, item.n];
+    if (!ev.rows.length) return [[...base, '(item)', '', '', '', STATUS_TXT[ev.status], '', tag]];
+    return ev.rows.map(r => [...base, r.key,
+      r.v === null || r.v === undefined ? '' : +(+r.v).toFixed(4),
+      item.m.k === 'check' ? '' : unitOf(item),
+      r.tol ?? '',
+      r.na ? 'N/A' : item.m.k === 'check' ? (r.check || 'Pendente') : (r.pass === null ? 'Pendente' : r.pass ? 'Aprovado' : 'Reprovado'),
+      JSON.stringify(item.m.k === 'check' ? {} : Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {})), tag]);
+  };
+  return [...one(data, session.date, session.physicist, ''),
+    ...(data.amends || []).flatMap((a, i) => one(a, a.date, a.physicist, 'Releitura ' + (i + 1)))];
 }
