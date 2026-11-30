@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Linac — AAPM PG 8.b / TG-198</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#14202e;--mut:#5b6b7d;--line:#dde3ea;--pri:#1d4ed8;--ok:#0a7a3d;--okb:#e3f5ea;--fail:#b91c1c;--failb:#fde8e8;--part:#a16207;--partb:#fef6dc;--nab:#eef1f4}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0f2a4a;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;font-weight:600}header small{opacity:.7}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{background:transparent;color:#cfe0f5;border:0;padding:7px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on,nav button:hover{background:#1f4675;color:#fff}#mode{margin-left:auto;font-size:12px;opacity:.75}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:0 0 10px}h2 small{font-weight:400;color:var(--mut);font-size:13px}
+.muted{color:var(--mut)}label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:8px}
+label input:not([type=checkbox]),label select,label textarea{display:block;width:100%;margin-top:3px}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #c7d0db;border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #93b4f5;border-color:var(--pri)}
+.form4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.form2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+button,.btn{font:inherit;padding:7px 13px;border-radius:6px;border:1px solid #c7d0db;background:#fff;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:#f0f4fa}button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button.pri:hover{background:#1e40af}
+button.danger{color:var(--fail)}button:disabled{opacity:.45;cursor:default}button.link{border:0;background:none;color:var(--pri);padding:0;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tbl{border-collapse:collapse;width:100%}.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+.tbl th{font-weight:600;font-size:12.5px}.scroll{overflow-x:auto}
+.grid input{width:100%;min-width:78px;padding:5px 6px}.grid input.ref{background:#f5f8ff}.grid tr.grp td{background:#eef3fb;font-weight:600;color:#1f3b63}
+.grid tr.na{opacity:.45}.grid tr.bad td,.grid tr.bad th{background:var(--failb)}.grid .res{min-width:110px}.grid .tol{white-space:nowrap;color:var(--mut)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.fail{background:var(--failb);color:var(--fail)}.pill.partial{background:var(--partb);color:var(--part)}.pill.empty,.pill.na{background:var(--nab);color:var(--mut)}
+.ok-t{color:var(--ok)}.fail-t{color:var(--fail)}.dot{font-weight:700;font-size:16px}.dot.ok{color:var(--ok)}.dot.fail{color:var(--fail)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.item{text-align:left;display:flex;flex-direction:column;gap:3px;border-left:4px solid #c7d0db;padding:9px 11px}
+.item.ok{border-left-color:var(--ok)}.item.fail{border-left-color:var(--fail);background:#fffafa}.item.partial{border-left-color:var(--part)}
+.item .iid{align-self:flex-start}.item .nm{font-weight:600}.item .lim{font-size:12px;color:var(--mut)}.iid{font:600 11px ui-monospace,monospace;color:#5577a8;background:#eef3fb;padding:1px 5px;border-radius:4px;margin-right:4px}
+.prog{height:8px;background:#e5eaf0;border-radius:99px;overflow:hidden;margin:8px 0}.prog div{height:100%;background:var(--ok)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:6px 0}.hint{background:#f3f7fd;border-left:3px solid #93b4f5;padding:6px 10px;margin:6px 0;font-size:13px}
+.caps{min-width:210px}.caps label.inl{margin:1px 0;font-size:12.5px}
+.pos{display:inline-block;font:600 18px/1 system-ui,sans-serif;padding:7px 13px;border-radius:8px;margin-left:10px;vertical-align:2px;background:#e5e9ef;color:#4b5563;border:1px solid #d1d7df}.pos.ok{background:var(--okb);color:var(--ok);border-color:#a7dcbc}.pos.fail{background:var(--failb);color:var(--fail);border-color:#f3b4b4}
+.fisw{font-size:12.5px;color:var(--mut);margin-bottom:8px}.fisw .lbl{display:block;margin-bottom:3px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:36px;padding:4px 6px;border:1px solid #c7d0db;border-radius:6px;background:#fff;cursor:text}
+.chips:focus-within{outline:2px solid #93b4f5;border-color:var(--pri)}.chips input{border:0;outline:0;flex:1;min-width:140px;padding:3px 2px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#e3ecfb;color:#1e3a6e;border:1px solid #c3d4f3;border-radius:99px;padding:2px 4px 2px 10px;font-size:13px;white-space:nowrap}
+.chip button{border:0;background:none;padding:0 5px;font-size:15px;line-height:1;color:#4a6694;cursor:pointer;border-radius:99px}.chip button:hover{background:#c9d9f5}
+.chip.sm{padding:1px 8px;font-size:12px}
+.uin{display:flex;gap:4px;margin-top:3px}.uin input{flex:1;margin:0}.uin select{width:auto;margin:0}
+a.reflink{color:#1d4ed8;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}.pref a.reflink{color:inherit;text-decoration:none}
+.xref{font:inherit;font-weight:700;color:#1d4ed8;background:#dbe7fc;border:1px dashed #7aa2ee;border-radius:4px;padding:0 4px;cursor:pointer}
+.xpop{position:absolute;z-index:40;background:#fff;border:1px solid #c7d0db;border-radius:8px;box-shadow:0 8px 24px #0f2a4a33;padding:10px 12px;max-width:340px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.xpop button{align-self:flex-start;padding:5px 11px}
+.proc{background:#eef4fd;border:1px solid #cfdef5;border-left:4px solid #5b8def;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13.5px;line-height:1.5}
+.proc .ph{font-weight:700;color:#1f3b63;margin-bottom:4px}.proc p{margin:6px 0}.proc .pref{display:inline-block;font:600 11px/1.6 system-ui,sans-serif;background:#d6e4fb;color:#1d4ed8;border-radius:4px;padding:0 6px;margin-right:4px;white-space:nowrap}
+#sum{margin-top:8px;display:flex;gap:10px;align-items:center}
+.chk td{padding:8px}.tri{white-space:nowrap}.tri button{margin-right:4px;min-width:64px}
+.tri button.sel.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.tri button.sel.fail{background:var(--fail);color:#fff;border-color:var(--fail)}.tri button.sel.na{background:#64748b;color:#fff}
+label.inl{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:13.5px;margin:4px 0}
+details{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:6px}summary{cursor:pointer;font-weight:600}
+.chart{width:100%;height:auto;font-size:11px;fill:var(--mut)}.chart .gl{stroke:#e8ecf1}.chart .band{fill:#e3f5ea;opacity:.6}.chart .tl{stroke:var(--fail);stroke-dasharray:4 3}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f2a4a;color:#fff;padding:9px 16px;border-radius:8px;z-index:20;box-shadow:0 4px 14px #0003}.toast.err{background:var(--fail)}
+#busy{position:fixed;inset:0;background:#fff7;display:none;align-items:center;justify-content:center;z-index:15;font-weight:600}
+.head .row{margin-top:6px}
+.modal{position:fixed;inset:0;background:#0f2a4a80;display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.modal .box{background:#fff;border-radius:10px;padding:18px;max-width:440px;width:100%;box-shadow:0 10px 30px #0004}.modal .box p{margin:0 0 14px;font-size:15px}
+.modal.rep .box{max-width:980px;height:92vh;display:flex;flex-direction:column;gap:10px}.modal.rep iframe{flex:1;border:1px solid var(--line);border-radius:6px;width:100%}
+@media (max-width:640px){main{padding:8px}.card{padding:12px}.items{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>QA Linac <small id="inst"></small></h1>
+<nav><button data-v="home">Início</button><button data-v="session">Sessão atual</button><button data-v="hist">Histórico</button><button data-v="trend">Tendências</button><button data-v="cfg">Configurações</button></nav>
+<span id="mode"></span></header>
+<main id="main"></main>
+<div id="busy">Carregando…</div>
+<script>
+/* =====================================================================
+   CATÁLOGO CONSOLIDADO — AAPM Practice Guideline 8.b + TG-198
+   ---------------------------------------------------------------------
+   f   : frequência  D=Diário  S=Semanal  M=Mensal  A=Anual
+   g   : grupo
+   refs: referências de origem (itens equivalentes foram fundidos)
+   lim : action limit (texto da guideline)
+   ap  : aplicável no serviço (padrão vindo da planilha; editável em Configurações)
+   hsl : "Feito no Serviço" (Sim / Não / -)
+   m   : módulo de preenchimento
+         k:'check'                -> checklist funcional (OK / Falha / N/A)
+         k:'grid', calc, rows, tol -> tabela de medidas com cálculo automático
+   tol : número, ou [nIMRT, IMRT, SRS] (escolhido pela classe da máquina)
+   rows: 'P' fótons | 'E' elétrons | 'PE' todas | lista explícita
+         {by:'P', sub:[...]} -> combinação energia × sub-item
+   ===================================================================== */
+
+const SUB_FS_FOTON = [
+  { l: '2x2', tol: 2 }, { l: '3x3', tol: 2 }, { l: '4x4', tol: 1 }, { l: '6x6', tol: 1 },
+  { l: '10x10', tol: 1 }, { l: '20x20', tol: 1 }, { l: '30x30', tol: 1 }
+];
+const SUB_MU_LIN = [
+  { l: '2', tol: 5 }, { l: '3', tol: 5 }, { l: '4', tol: 5 }, { l: '5', tol: 2 }, { l: '10', tol: 2 },
+  { l: '20', tol: 2 }, { l: '50', tol: 2 }, { l: '100', tol: 2 }, { l: '200', tol: 2 }, { l: '500', tol: 2 }
+];
+const SUB_GANTRY = ['0', '90', '180', '270'];
+const SUB_APLIC = ['6x6', '10x10', '15x15', '20x20', '25x25'];
+const ROWS_LASER = ['Lateral esquerdo', 'Lateral direito', 'Sagital (teto)', 'Sagital (parede)', 'Coronal'];
+const ROWS_JAW = ['X1', 'X2', 'Y1', 'Y2'];
+const ROWS_ISO_G = ['G 0°', 'G 45°', 'G 90°', 'G 135°', 'G 180°', 'G 225°', 'G 270°', 'G 315°'];
+const ROWS_ISO_C = ['C 0°', 'C 45°', 'C 90°', 'C 270°', 'C 315°'];
+const ROWS_ISO_M = ['M 0°', 'M 45°', 'M 90°', 'M 270°', 'M 315°'];
+const ROWS_WL = ['G0 C0 M0', 'G90 C0 M0', 'G180 C0 M0', 'G270 C0 M0', 'G0 C90 M0', 'G0 C270 M0',
+  'G0 C0 M45', 'G0 C0 M90', 'G0 C0 M315', 'G0 C0 M270'];
+const ROWS_MESA = [
+  { l: 'Vertical (mm)', tol: [2, 2, 1] }, { l: 'Longitudinal (mm)', tol: [2, 2, 1] },
+  { l: 'Lateral (mm)', tol: [2, 2, 1] }, { l: 'Rotação (°)', tol: [1, 1, 0.5] },
+  { l: 'Pitch (°) — se 6DoF', tol: [1, 1, 0.5] }, { l: 'Roll (°) — se 6DoF', tol: [1, 1, 0.5] }
+];
+
+const CATALOG = [
+  /* ============================ DIÁRIO ============================ */
+  { id: 'D-DOS-01', f: 'D', g: 'Dosimetria', n: 'Constância do output de fótons e elétrons',
+    refs: ['PG 8.b D1', 'TG-198 (D1 eqv)'], lim: '±3% do baseline', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'PE', tol: 3, hint: 'Leitura do dispositivo diário (ex.: DailyQA/MPC) e baseline da mesma energia.' } },
+  { id: 'D-MEC-01', f: 'D', g: 'Mecânico', n: 'Localização do laser',
+    refs: ['TG-198', 'PG 8.b M1'], lim: '±2 / ±1,5 / ±1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: ROWS_LASER, tol: [2, 1.5, 1], unit: 'mm' } },
+  { id: 'D-MEC-02', f: 'D', g: 'Mecânico', n: 'Indicador Óptico de Distância (ODI)',
+    refs: ['TG-198', 'PG 8.b M2'], lim: '±2 mm', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ['DFS 100 cm (isocentro)'], tol: 2, unit: 'mm',
+      fields: [{ k: 'med', l: 'Lido (mm)' }, { k: 'ref', l: 'Esperado (mm)', ref: 1, def: 1000 }] } },
+  { id: 'D-MEC-03', f: 'D', g: 'Mecânico', n: 'Indicador do tamanho do colimador (jaws)',
+    refs: ['TG-198', 'PG 8.b M3'], lim: '±2 / ±2 / ±1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '20x20'], tol: [2, 2, 1], unit: 'mm' } },
+  { id: 'D-SEG-01', f: 'D', g: 'Segurança', n: 'Intertravamento da porta',
+    refs: ['PG 8.b S1', 'TG-198 (S1 eqv)'], lim: 'Verificar funcionamento', ap: true, hsl: 'Sim', m: { k: 'check' } },
+  { id: 'D-SEG-02', f: 'D', g: 'Segurança', n: 'Segurança no fechamento da porta',
+    refs: ['TG-198 (S2 eqv) diário', 'PG 8.b S2 anual'], lim: 'Verificar funcionamento', ap: true, hsl: 'Sim', m: { k: 'check' } },
+  { id: 'D-SEG-03', f: 'D', g: 'Segurança', n: 'Monitores audiovisuais',
+    refs: ['PG 8.b S3', 'TG-198 (S3 eqv)'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'D-SEG-04', f: 'D', g: 'Segurança', n: 'Indicador de feixe ligado (beam-on)',
+    refs: ['PG 8.b S4', 'TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'D-SEG-05', f: 'D', g: 'Segurança', n: 'Teste de anticolisão',
+    refs: ['PG 8.b S5'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'D-SEG-06', f: 'D', g: 'Segurança', n: 'Monitores da área de radiação (Luz no teto)',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'D-SEG-07', f: 'D', g: 'Segurança', n: 'Intertravamento da estereotáxica',
+    refs: ['TG-198'], lim: 'NA / NA / Verificar funcionamento (nIMRT / IMRT / SRS)', ap: true, hsl: '', srsOnly: true, m: { k: 'check' } },
+  { id: 'D-CUN-01', f: 'D', g: 'Cunha', n: 'Verificação da cunha eletrônica',
+    refs: ['PG 8.b W1'], lim: 'Verificar funcionamento', ap: false, hsl: '-', m: { k: 'check' } },
+
+  /* ============================ SEMANAL ============================ */
+  { id: 'S-MLC-01', f: 'S', g: 'MLC', n: 'Precisão da posição das lâminas (picket fence)',
+    refs: ['PG 8.b MLC2'], lim: '0,5 mm', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: ['Banco A — maior desvio', 'Banco B — maior desvio', 'Gantry 90° — maior desvio', 'Gantry 270° — maior desvio'], tol: 0.5, unit: 'mm' } },
+
+  /* ============================ MENSAL ============================ */
+  { id: 'M-DOS-01', f: 'M', g: 'Dosimetria', n: 'Constância do output de fótons e elétrons (câmara)',
+    refs: ['PG 8.b D1', 'TG-198 (D1 eqv)'], lim: '±2% do baseline', ap: true, hsl: 'Sim', obs: 'Aceitamos 2 e 3%',
+    m: { k: 'grid', calc: 'outTP', rows: 'PE', tol: 2, hint: 'Leituras com correção kTP automática (ref. 22 °C / 101,325 kPa). Baseline = leitura corrigida de referência.' } },
+  { id: 'M-DOS-02', f: 'M', g: 'Dosimetria', n: 'Constância da câmara monitora de backup',
+    refs: ['TG-198'], lim: '±2%', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'PE', tol: 2, fields: [{ k: 'med', l: 'MU backup' }, { k: 'ref', l: 'MU primária' }] } },
+  { id: 'M-DOS-03', f: 'M', g: 'Dosimetria', n: 'Constância da taxa de dose de output típica',
+    refs: ['TG-198'], lim: 'NA / ±2% / ±2% (nIMRT / IMRT / SRS)', ap: true, hsl: 'Não',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: [null, 2, 2], fields: [{ k: 'med', l: 'Taxa medida (MU/min)' }, { k: 'ref', l: 'Nominal (MU/min)', ref: 1 }] } },
+  { id: 'M-DOS-04', f: 'M', g: 'Dosimetria', n: 'Constância do perfil do feixe (planura/simetria)',
+    refs: ['PG 8.b D2', 'TG-198 (D2 eqv)'], lim: '±1% (PG 8.b: 2% do baseline)', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'flatsym', rows: 'PE', tol: 1, unit: '%' } },
+  { id: 'M-DOS-05', f: 'M', g: 'Dosimetria', n: 'Constância da energia do feixe de elétrons',
+    refs: ['TG-198', 'PG 8.b D3 (R50 eqv. 2 mm)'], lim: '±2% / ±2 mm', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'E', tol: 2, fields: [{ k: 'med', l: 'Razão medida (ex. I50/Iref)' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'M-DOS-06', f: 'M', g: 'Dosimetria', n: 'Energia do feixe de fótons (PDP/TPR)',
+    refs: ['PG 8.b D4'], lim: '1% da PDP/TPR (mudança relativa)', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 1, fields: [{ k: 'med', l: 'TPR20,10 / PDD10 medido' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'M-DOS-07', f: 'M', g: 'Dosimetria', n: 'Controle de entrega dinâmica',
+    refs: ['PG 8.b D5'], lim: '2% da dose de campo aberto', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'Leitura dinâmica' }, { k: 'ref', l: 'Leitura campo aberto' }] } },
+  { id: 'M-MEC-01', f: 'M', g: 'Mecânico', n: 'Coincidência campo de luz × radiação (simétrico e assimétrico)',
+    refs: ['TG-198', 'PG 8.b M5 (anual)'], lim: '±2 mm por jaw', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'dev', rows: ['Sim. X1', 'Sim. X2', 'Sim. Y1', 'Sim. Y2', 'Assim. X1', 'Assim. X2', 'Assim. Y1', 'Assim. Y2'], tol: 2, unit: 'mm' } },
+  { id: 'M-MEC-02', f: 'M', g: 'Mecânico', n: 'Lasers',
+    refs: ['TG-198'], lim: '±2 / ±1 / ≤1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: 'Não',
+    m: { k: 'grid', calc: 'dev', rows: ROWS_LASER, tol: [2, 1, 1], unit: 'mm' } },
+  { id: 'M-MEC-03', f: 'M', g: 'Mecânico', n: 'Indicadores de ângulo do gantry / colimador',
+    refs: ['TG-198', 'PG 8.b M6 (0,5°)'], lim: '±1° (PG 8.b: 0,5°)', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'diff', rows: ['Gantry 0°', 'Gantry 90°', 'Gantry 180°', 'Gantry 270°', 'Colimador 0°', 'Colimador 90°', 'Colimador 270°'], tol: 1, unit: '°',
+      fields: [{ k: 'med', l: 'Indicado (°)' }, { k: 'ref', l: 'Medido nível (°)' }] } },
+  { id: 'M-MEC-04', f: 'M', g: 'Mecânico', n: 'Graticulado físico (graticulado de filme portal)',
+    refs: ['PG 8.b M7'], lim: '2 mm', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: ['Eixo X', 'Eixo Y'], tol: 2, unit: 'mm' } },
+  { id: 'M-MEC-05', f: 'M', g: 'Mecânico', n: 'Centralização do retículo (crosshair)',
+    refs: ['PG 8.b M8', 'TG-198'], lim: '≤1 mm', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'dev', rows: ['Walk-out (rotação do colimador)'], tol: 1, unit: 'mm' } },
+  { id: 'M-MEC-06', f: 'M', g: 'Mecânico', n: 'Indicador da posição da mesa (absoluto e relativo)',
+    refs: ['TG-198', 'PG 8.b M9', 'PG 8.b M10'], lim: '±2mm/±1° · ±2mm/±1° · ±1mm/±0,5° (PG 8.b rel.: 1 mm em 10 cm, 0,5° em 3°)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ROWS_MESA, tol: 2, fields: [{ k: 'med', l: 'Lido' }, { k: 'ref', l: 'Esperado' }] } },
+  { id: 'M-MEC-07', f: 'M', g: 'Mecânico', n: 'Indicador da posição do jaw (simétrico)',
+    refs: ['TG-198'], lim: '±2 mm por jaw', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '15x15', '20x20', '25x25'], tol: 2, unit: 'mm' } },
+  { id: 'M-MEC-08', f: 'M', g: 'Mecânico', n: 'Indicador da posição do jaw (assimétrico)',
+    refs: ['TG-198'], lim: '±2 mm, ou 1 mm por jaw para match no eixo central', ap: true, hsl: 'Não',
+    m: { k: 'grid', calc: 'diff', rows: ['X1 = 0', 'X2 = 0', 'Y1 = 0', 'Y2 = 0', 'X1 = 10 cm', 'X2 = 10 cm', 'Y1 = 10 cm', 'Y2 = 10 cm'], tol: 1, unit: 'mm',
+      fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Nominal (mm)' }] } },
+  { id: 'M-MEC-09', f: 'M', g: 'Mecânico', n: 'Travamento das cunhas e da bandeja de blocos',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: 'Não', m: { k: 'check' } },
+  { id: 'M-MEC-10', f: 'M', g: 'Mecânico', n: 'Acessórios — bandeja',
+    refs: ['TG-198'], lim: '±2 mm', ap: false, hsl: '-', m: { k: 'grid', calc: 'dev', rows: ['Bandeja'], tol: 2, unit: 'mm' } },
+  { id: 'M-CUN-01', f: 'M', g: 'Cunha', n: 'Acurácia do posicionamento da cunha física',
+    refs: ['PG 8.b W2 (1 mm)', 'TG-198'], lim: 'Inspeção visual ±2 mm e dosimétrica ±2% (PG 8.b: 1 mm)', ap: false, hsl: '-',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'Leitura c/ cunha' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'M-CUN-02', f: 'M', g: 'Cunha', n: 'Precisão na colocação do compensador',
+    refs: ['TG-198'], lim: '±1 mm', ap: false, hsl: '-', m: { k: 'grid', calc: 'dev', rows: ['Compensador'], tol: 1, unit: 'mm' } },
+  { id: 'M-SEG-01', f: 'M', g: 'Segurança', n: 'Interlock do laserguard',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: 'Sim', m: { k: 'check' } },
+  { id: 'M-GAT-01', f: 'M', g: 'Gating Respiratório', n: 'Constância do output do feixe com gating',
+    refs: ['TG-198'], lim: '±2%', ap: true, hsl: 'Não',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'Leitura com gating' }, { k: 'ref', l: 'Leitura sem gating' }] } },
+  { id: 'M-GAT-02', f: 'M', g: 'Gating Respiratório', n: 'Controle do feixe por fase / magnitude de deslocamento',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'M-GAT-03', f: 'M', g: 'Gating Respiratório', n: 'Sistema de monitoramento de respiração da sala',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: 'Não', m: { k: 'check' } },
+  { id: 'M-GAT-04', f: 'M', g: 'Gating Respiratório', n: 'Interlock de gating',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: 'Não', m: { k: 'check' } },
+  { id: 'M-MLC-01', f: 'M', g: 'MLC', n: 'Teste holístico de janela deslizante / VMAT',
+    refs: ['PG 8.b MLC3'], lim: '2% do TPS', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: ['Plano teste 1', 'Plano teste 2', 'Plano teste 3'], tol: 2, fields: [{ k: 'med', l: 'Dose medida' }, { k: 'ref', l: 'Dose TPS' }] } },
+  { id: 'M-VMAT-01', f: 'M', g: 'VMAT', n: 'PSQA',
+    refs: ['TG-198', 'TG-218'], lim: 'Institucional baseado no TG-218', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'psqa', rows: ['Paciente/plano 1', 'Paciente/plano 2', 'Paciente/plano 3', 'Paciente/plano 4', 'Paciente/plano 5'] } },
+
+  /* ============================ ANUAL ============================ */
+  { id: 'A-CFG-01', f: 'A', g: 'Configurações', n: 'Revisão abrangente das configurações da máquina',
+    refs: ['PG 8.b C1'], lim: 'Igual ao comissionamento', ap: true, hsl: 'Sim', obs: 'Parte no diário e mensal, demais no anual.',
+    m: { k: 'check', items: ['Parâmetros de feixe (energias, taxas de dose)', 'Configuração de interlocks', 'Versões de software/firmware', 'Backup de configuração'] } },
+  { id: 'A-DOS-01', f: 'A', g: 'Dosimetria', n: 'Calibração de output de fótons/elétrons (TG-51)',
+    refs: ['PG 8.b D1 anual', 'TG-198'], lim: '±1% (absoluto) do output nominal TG-51', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'PE', tol: 1, fields: [{ k: 'med', l: 'Dose medida (cGy/MU)' }, { k: 'ref', l: 'Nominal (cGy/MU)', ref: 1, def: 1 }] } },
+  { id: 'A-DOS-02', f: 'A', g: 'Dosimetria', n: 'Planura e simetria — fótons',
+    refs: ['TG-198'], lim: '±1% da baseline', ap: true, hsl: '', obs: 'Se não for o 1º anual, pode ser só para 1 tamanho de campo.',
+    m: { k: 'grid', calc: 'flatsym', rows: { by: 'P', sub: ['10x10', '30x30'] }, tol: 1, unit: '%' } },
+  { id: 'A-DOS-03', f: 'A', g: 'Dosimetria', n: 'Planura e simetria — elétrons',
+    refs: ['TG-198'], lim: '±1% da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'flatsym', rows: 'E', tol: 1, unit: '%' } },
+  { id: 'A-DOS-04', f: 'A', g: 'Dosimetria', n: 'Perfil do feixe — fator off-axis vs. TPS',
+    refs: ['PG 8.b D2 anual'], lim: '2% do OAF do TPS (ou 1% do comissionamento se próximo de 2%)', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'PE', sub: ['5 cm', '10 cm', '15 cm'] }, tol: 2, fields: [{ k: 'med', l: 'OAF medido' }, { k: 'ref', l: 'OAF TPS', ref: 1 }] } },
+  { id: 'A-DOS-05', f: 'A', g: 'Dosimetria', n: 'Qualidade do feixe de fótons (PDP/TPR)',
+    refs: ['PG 8.b D4 anual', 'TG-198'], lim: '±1% da baseline na profundidade de referência', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 1, fields: [{ k: 'med', l: 'PDD10 / TPR20,10' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'A-DOS-06', f: 'A', g: 'Dosimetria', n: 'Qualidade do feixe de elétrons (R50)',
+    refs: ['TG-198 (±1 mm)', 'PG 8.b D3 anual (2 mm)'], lim: '±1 mm (PG 8.b: 2 mm medido no R50)', ap: true, hsl: 'Sim',
+    m: { k: 'grid', calc: 'diff', rows: 'E', tol: 1, unit: 'mm', fields: [{ k: 'med', l: 'R50 medido (mm)' }, { k: 'ref', l: 'R50 baseline (mm)', ref: 1 }] } },
+  { id: 'A-DOS-07', f: 'A', g: 'Dosimetria', n: 'Fatores de output dependentes do tamanho de campo — fótons',
+    refs: ['TG-198'], lim: '±2% para campos < 4x4 cm² e ±1% para campos maiores', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'P', sub: SUB_FS_FOTON }, tol: 1, fields: [{ k: 'med', l: 'OF medido' }, { k: 'ref', l: 'OF baseline/TPS', ref: 1 }] } },
+  { id: 'A-DOS-08', f: 'A', g: 'Dosimetria', n: 'Fator de output — campos pequenos definidos por MLC',
+    refs: ['PG 8.b D11', 'PG 8.b MLC1'], lim: '2% do TPS (2x2 ou menores)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'P', sub: ['0,5x0,5', '1x1', '2x2'] }, tol: 2, fields: [{ k: 'med', l: 'OF medido' }, { k: 'ref', l: 'OF TPS', ref: 1 }],
+      hint: 'Para campos pequenos, aplicar fatores de correção do TRS-483 ao OF medido.' } },
+  { id: 'A-DOS-09', f: 'A', g: 'Dosimetria', n: 'Fatores de output dos aplicadores de elétrons',
+    refs: ['TG-198'], lim: '±2% da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'E', sub: SUB_APLIC }, tol: 2, fields: [{ k: 'med', l: 'OF medido' }, { k: 'ref', l: 'OF baseline', ref: 1 }] } },
+  { id: 'A-DOS-10', f: 'A', g: 'Dosimetria', n: 'Linearidade de MU — fótons',
+    refs: ['PG 8.b D6', 'TG-198'], lim: '±2% ≥ 5 MU | ±5% (2–4 MU)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', perSub: true, refSub: '100', rows: { by: 'P', sub: SUB_MU_LIN }, tol: 2,
+      fields: [{ k: 'L', l: 'Leitura (nC)' }], hint: 'Saída por MU normalizada à leitura de 100 MU da mesma energia.' } },
+  { id: 'A-DOS-11', f: 'A', g: 'Dosimetria', n: 'Linearidade de MU — elétrons',
+    refs: ['PG 8.b D7', 'TG-198'], lim: '±2% ≥ 5 MU', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', perSub: true, refSub: '100', rows: { by: 'E', sub: ['5', '10', '20', '50', '100', '200', '500'] }, tol: 2,
+      fields: [{ k: 'L', l: 'Leitura (nC)' }] } },
+  { id: 'A-DOS-12', f: 'A', g: 'Dosimetria', n: 'Output de fótons vs. taxa de dose',
+    refs: ['PG 8.b D8', 'TG-198'], lim: '±2% da taxa de dose clínica / TG-51', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', refSub: '600', rows: { by: 'P', sub: ['100', '200', '300', '400', '500', '600', '1400'] }, tol: 2,
+      fields: [{ k: 'L', l: 'Leitura (nC)' }], hint: 'Normalizado pela taxa clínica (padrão 600 MU/min). Deixe em branco taxas não disponíveis.' } },
+  { id: 'A-DOS-13', f: 'A', g: 'Dosimetria', n: 'Output de fótons vs. ângulo do gantry',
+    refs: ['PG 8.b D9', 'TG-198'], lim: '±1% do valor com gantry 0°', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', refSub: '0', rows: { by: 'P', sub: SUB_GANTRY }, tol: 1, fields: [{ k: 'L', l: 'Leitura (nC)' }] } },
+  { id: 'A-DOS-14', f: 'A', g: 'Dosimetria', n: 'Output de elétrons vs. ângulo do gantry',
+    refs: ['PG 8.b D9', 'TG-198'], lim: '±1% do valor com gantry 0°', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', refSub: '0', rows: { by: 'E', sub: SUB_GANTRY }, tol: 1, fields: [{ k: 'L', l: 'Leitura (nC)' }] } },
+  { id: 'A-DOS-15', f: 'A', g: 'Dosimetria', n: 'Fator off-axis (fótons e elétrons) vs. ângulo do gantry',
+    refs: ['PG 8.b D10', 'TG-198'], lim: '±1% do OAF com gantry 0°', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'norm', refSub: '0', rows: { by: 'PE', sub: SUB_GANTRY }, tol: 1, fields: [{ k: 'L', l: 'OAF medido' }] } },
+  { id: 'A-DOS-16', f: 'A', g: 'Dosimetria', n: 'Modo de arco (MU e graus esperados)',
+    refs: ['PG 8.b D12 (2% MU e 2°)', 'TG-198 (±1% baseline SRS)'], lim: '2% do MU e 2° (TG-198: ±1% do baseline SRS)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'arc', rows: 'P', tol: 2, tol2: 2 } },
+  { id: 'A-DOS-17', f: 'A', g: 'Dosimetria', n: 'Constância do fator de transmissão da cunha física',
+    refs: ['TG-198'], lim: '±2%', ap: false, hsl: '-',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'P', sub: ['15°', '30°', '45°', '60°'] }, tol: 2, fields: [{ k: 'med', l: 'FT medido' }, { k: 'ref', l: 'FT baseline', ref: 1 }] } },
+  { id: 'A-CUN-01', f: 'A', g: 'Cunha', n: 'Perfil da cunha eletrônica 60°, todas as energias',
+    refs: ['PG 8.b W3'], lim: '2% do OAF do TPS', ap: false, hsl: '-',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'OAF medido' }, { k: 'ref', l: 'OAF TPS', ref: 1 }] } },
+  { id: 'A-CUN-02', f: 'A', g: 'Cunha', n: 'Dose da cunha moldada pelo colimador, ângulos selecionados',
+    refs: ['PG 8.b W4'], lim: '2% da dose do TPS', ap: false, hsl: '-',
+    m: { k: 'grid', calc: 'pct', rows: { by: 'P', sub: ['15°', '30°', '45°', '60°'] }, tol: 2, fields: [{ k: 'med', l: 'Dose medida' }, { k: 'ref', l: 'Dose TPS' }] } },
+  { id: 'A-TBI-01', f: 'A', g: 'Dosimetria', n: 'Modo TBI/TSET — funcional (output, energia e perfis iguais ao feixe usual)',
+    refs: ['PG 8.b D13', 'TG-198'], lim: 'Verificar funcionamento', ap: false, hsl: 'Não', m: { k: 'check' } },
+  { id: 'A-TBI-02', f: 'A', g: 'Dosimetria', n: 'TBI/TSET — PDD/TMR e OAF na distância estendida',
+    refs: ['TG-198'], lim: 'TBI: TMR/PDD ±5% · TSET: ±3 mm shift do PDD, OAF ±5%', ap: false, hsl: 'Não',
+    m: { k: 'grid', calc: 'pct', rows: ['PDD/TMR', 'OAF'], tol: 5, fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'A-TBI-03', f: 'A', g: 'Dosimetria', n: 'TBI/TSET — calibração de output',
+    refs: ['TG-198'], lim: '±3% da baseline na distância estendida', ap: false, hsl: 'Não',
+    m: { k: 'grid', calc: 'pct', rows: ['Output distância estendida'], tol: 3, fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'A-TBI-04', f: 'A', g: 'Dosimetria', n: 'TBI/TSET — acessórios',
+    refs: ['TG-198'], lim: '±2% da baseline', ap: false, hsl: 'Não',
+    m: { k: 'grid', calc: 'pct', rows: ['Acessório 1', 'Acessório 2'], tol: 2, fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
+  { id: 'A-MEC-01', f: 'A', g: 'Mecânico', n: 'Posição dos jaws vs. ângulo do gantry',
+    refs: ['PG 8.b M4'], lim: 'Nas especificações', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: { by: ['G 0°', 'G 90°', 'G 180°', 'G 270°'], sub: ROWS_JAW }, tol: 1, unit: 'mm', hint: 'Ajuste a tolerância conforme a especificação do fabricante.' } },
+  { id: 'A-MEC-02', f: 'A', g: 'Mecânico', n: 'Isocentro de rotação do colimador',
+    refs: ['TG-198', 'PG 8.b M11'], lim: '±1 mm da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'iso', rows: ROWS_ISO_C, tol: 1, unit: 'mm' } },
+  { id: 'A-MEC-03', f: 'A', g: 'Mecânico', n: 'Isocentro de rotação do gantry',
+    refs: ['TG-198', 'PG 8.b M11'], lim: '±1 mm da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'iso', rows: ROWS_ISO_G, tol: 1, unit: 'mm' } },
+  { id: 'A-MEC-04', f: 'A', g: 'Mecânico', n: 'Isocentro de rotação da mesa',
+    refs: ['TG-198', 'PG 8.b M11'], lim: '±1 mm da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'iso', rows: ROWS_ISO_M, tol: 1, unit: 'mm' } },
+  { id: 'A-MEC-05', f: 'A', g: 'Mecânico', n: 'Coincidência isocentro de radiação × mecânico (Winston-Lutz, jaws)',
+    refs: ['TG-198', 'PG 8.b M11 (2 mm)'], lim: '±2 / ±2 / ±1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'iso', rows: ROWS_WL, tol: [2, 2, 1], unit: 'mm' } },
+  { id: 'A-MEC-06', f: 'A', g: 'MLC', n: 'Isocentricidade da radiação do MLC (colimador, gantry e mesa)',
+    refs: ['PG 8.b MLC4'], lim: 'Diâmetro de 2 mm (raio 1 mm)', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'iso', rows: ROWS_WL, tol: 1, unit: 'mm', hint: 'Tolerância aplicada ao raio (diâmetro 2 mm).' } },
+  { id: 'A-MEC-07', f: 'A', g: 'Mecânico', n: 'Intertravamentos do aplicador de elétrons / configurações do colimador',
+    refs: ['PG 8.b M12', 'TG-198'], lim: 'Igual ao TPS / verificar funcionamento', ap: true, hsl: '',
+    m: { k: 'check', items: SUB_APLIC.map(a => 'Aplicador ' + a) } },
+  { id: 'A-MEC-08', f: 'A', g: 'Mecânico', n: 'Travas / interface de acessórios (todos os encaixes)',
+    refs: ['PG 8.b M13'], lim: 'Igual ao TPS / funcional', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'A-MEC-09', f: 'A', g: 'Mecânico', n: 'Flexão (afundamento) da mesa',
+    refs: ['TG-198'], lim: '±2 mm da baseline', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ['Sem carga — extensão total', 'Com carga (~70 kg) — isocentro', 'Com carga — extensão total'], tol: 2, unit: 'mm',
+      fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Baseline (mm)', ref: 1 }] } },
+  { id: 'A-MEC-10', f: 'A', g: 'Mecânico', n: 'Ângulo da mesa',
+    refs: ['TG-198'], lim: '±1° / ±1° / ±0,5°', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ['0°', '45°', '90°', '270°', '315°'], tol: [1, 1, 0.5], unit: '°', fields: [{ k: 'med', l: 'Indicado (°)' }, { k: 'ref', l: 'Medido (°)' }] } },
+  { id: 'A-MEC-11', f: 'A', g: 'Mecânico', n: 'Deslocamento máximo da mesa em todas as direções',
+    refs: ['TG-198'], lim: '±2 mm', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ['Vertical +', 'Vertical −', 'Longitudinal +', 'Longitudinal −', 'Lateral +', 'Lateral −'], tol: 2, unit: 'mm',
+      fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Indicado (mm)' }] } },
+  { id: 'A-MEC-12', f: 'A', g: 'Mecânico', n: 'Precisão do deslocamento da mesa robótica',
+    refs: ['PG 8.b M14'], lim: 'Conforme especificação', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'diff', rows: ROWS_MESA, tol: 1, fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Comandado' }] } },
+  { id: 'A-MEC-13', f: 'A', g: 'Mecânico', n: 'Acessórios estereotáxicos, intertravamentos, etc.',
+    refs: ['TG-198'], lim: 'NA / NA / Verificar funcionamento', ap: true, hsl: '', srsOnly: true, m: { k: 'check' } },
+  { id: 'A-SEG-01', f: 'A', g: 'Segurança', n: 'Procedimentos de emergência',
+    refs: ['PG 8.b S7'], lim: 'Verificar implementação e funcionamento dos recursos de emergência', ap: true, hsl: '',
+    m: { k: 'check', items: ['Botões de emergência (console, sala, gantry, mesa)', 'Retração manual da fonte/colimador (se aplicável)', 'Procedimento escrito disponível e atualizado', 'Treinamento da equipe registrado'] } },
+  { id: 'A-SEG-02', f: 'A', g: 'Segurança', n: 'Procedimentos de segurança (frequência definida pelo físico médico responsável)',
+    refs: ['PG 8.b S6'], lim: 'Verificar implementação', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'A-SEG-03', f: 'A', g: 'Segurança', n: 'Procedimentos de teste do fabricante',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'A-GAT-01', f: 'A', g: 'Gating Respiratório', n: 'Constância da energia do feixe com gating',
+    refs: ['TG-198'], lim: '±2% do feixe sem gating', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'Com gating' }, { k: 'ref', l: 'Sem gating' }] } },
+  { id: 'A-GAT-02', f: 'A', g: 'Gating Respiratório', n: 'Precisão temporal da ativação do gate (fase/amplitude)',
+    refs: ['TG-198'], lim: '±100 ms do esperado', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: ['Beam-on', 'Beam-off'], tol: 100, unit: 'ms' } },
+  { id: 'A-GAT-03', f: 'A', g: 'Gating Respiratório', n: 'Calibração do substituto para fase/amplitude',
+    refs: ['TG-198'], lim: '±100 ms do esperado', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'dev', rows: ['Fase', 'Amplitude'], tol: 100, unit: 'ms' } },
+  { id: 'A-GAT-04', f: 'A', g: 'Gating Respiratório', n: 'Teste de intertravamentos do gating',
+    refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: '', m: { k: 'check' } },
+  { id: 'A-VMAT-01', f: 'A', g: 'VMAT', n: 'Teste de constância do PSQA',
+    refs: ['TG-198'], lim: 'Passa com folga de 2% no pass rate e atende ao critério institucional', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'psqa', margin: 2, rows: ['Plano de referência 1', 'Plano de referência 2', 'Plano de referência 3'] } },
+  { id: 'A-VMAT-02', f: 'A', g: 'VMAT', n: 'Teste de interrupção (VMAT)',
+    refs: ['TG-198'], lim: '±1% de desvio do pass rate sem interrupção', ap: true, hsl: '',
+    m: { k: 'grid', calc: 'intr', rows: ['Plano 1', 'Plano 2'], tol: 1 } }
+];
+
+const FREQ = { D: 'Diário', S: 'Semanal', M: 'Mensal', A: 'Anual' };
+const CLASSES = ['nIMRT (3D)', 'IMRT / VMAT', 'SRS / SBRT'];
+
+/* Recursos por máquina: itens que dependem deles somem das sessões da máquina que não os tem.
+   'ele' é automático (lista de energias de elétrons não vazia). */
+const CAPS = [
+  { k: 'mod', l: 'IMRT / VMAT' }, { k: 'gat', l: 'Gating respiratório' }, { k: 'cun', l: 'Cunha física' },
+  { k: 'edw', l: 'Cunha dinâmica / virtual' }, { k: 'blk', l: 'Bandeja / blocos / compensador' }, { k: 'tbi', l: 'TBI / TSET' }
+];
+const CAP_DEF = cls => ({ mod: cls !== 0, gat: true, cun: false, edw: false, blk: false, tbi: false });
+const REQ = {
+  'M-DOS-03': 'mod', 'M-DOS-07': 'mod', 'M-MLC-01': 'mod', 'M-VMAT-01': 'mod', 'A-VMAT-01': 'mod', 'A-VMAT-02': 'mod',
+  'M-GAT-01': 'gat', 'M-GAT-02': 'gat', 'M-GAT-03': 'gat', 'M-GAT-04': 'gat', 'A-GAT-01': 'gat', 'A-GAT-02': 'gat', 'A-GAT-03': 'gat', 'A-GAT-04': 'gat',
+  'M-CUN-01': 'cun', 'A-DOS-17': 'cun', 'M-MEC-09': ['cun', 'blk'], 'M-MEC-10': 'blk', 'M-CUN-02': 'blk',
+  'D-CUN-01': 'edw', 'A-CUN-01': 'edw', 'A-CUN-02': 'edw',
+  'A-TBI-01': 'tbi', 'A-TBI-02': 'tbi', 'A-TBI-03': 'tbi', 'A-TBI-04': 'tbi',
+  'M-DOS-05': 'ele', 'A-DOS-03': 'ele', 'A-DOS-06': 'ele', 'A-DOS-09': 'ele', 'A-DOS-11': 'ele', 'A-DOS-14': 'ele', 'A-MEC-07': 'ele'
+};
+CATALOG.forEach(i => { if (REQ[i.id]) i.req = [].concat(REQ[i.id]); });
+const capsOf = m => Object.assign(CAP_DEF(m.cls ?? 1), m.caps || {}, { ele: (m.electrons || []).length > 0 });
+const machineHas = (m, it) => !it.req || it.req.some(r => capsOf(m)[r]);
+
+/* =====================================================================
+   COMO REALIZAR CADA MEDIDA — resumo em português (paráfrase) de
+   AAPM MPPG 8.b (Krauss et al., JACMP 2023) e TG-198 (Hanley et al., Med Phys 2021).
+   Cada parágrafo indica a fonte. Quando as duas divergem, há um parágrafo por fonte.
+   ===================================================================== */
+const B = 'PG 8.b + TG-198', PG = 'PG 8.b', TG = 'TG-198';
+const PROC = {
+  /* ------------------------------ DIÁRIO ------------------------------ */
+  'D-DOS-01': [
+    [TG, 'Use o dispositivo diário (fantoma com várias câmaras/diodos) sempre na mesma geometria, descrita por escrito: energia, taxa de dose, MU, campo, DFS, ângulos, posição na mesa, buildup e orientação. Não deixe o dispositivo na mesa durante o warm-up, para não irradiar a eletrônica. Para elétrons de baixa energia, o buildup não deve cair na queda distal da PDP. Registre leitura, T/P e offset e compare com o baseline. Fora de ±3% (mas dentro de ±5%), uma segunda pessoa repete; se persistir, o físico médico responsável investiga.'],
+    [PG, 'Meça todos os feixes clínicos, ou ao menos os usados no dia, garantindo que nenhum feixe seja usado sem checagem. O baseline do dispositivo diário deve estar vinculado à calibração TG-51 (sistema terciário rastreado ao primário).']
+  ],
+  'D-MEC-01': [
+    [TG, 'Posicione um cubo/fantoma com marcações no isocentro usando retículo (crosshair) e campo de luz e verifique a coincidência de cada laser com as marcas. O front pointer é uma referência mecânica mais rigorosa, porém mais lenta. Tolerância: 2 / 1,5 / 1 mm (nIMRT / IMRT / SRS).'],
+    [PG, 'Vale para qualquer sistema de posicionamento usado no dia (lasers, IGRT, SGRT). Se os lasers forem usados no posicionamento final, devem coincidir com o isocentro em até 2 mm (fora de SRS/SBRT).']
+  ],
+  'D-MEC-02': [
+    [TG, 'Coloque uma superfície no isocentro (100 cm) alinhada ao retículo (crosshair) e confira a leitura do ODI. Os lasers coronais devem "rasar" a superfície iluminada, o que pressupõe lasers já verificados.'],
+    [PG, 'Verifique ao menos uma distância se o ODI for usado no dia (clínica ou QA). Um ODI fora do limite não precisa atrasar o tratamento se o físico médico responsável avaliar que não há impacto clínico.']
+  ],
+  'D-MEC-03': [
+    [TG, 'Ilumine papel milimetrado, um template de campos ou a superfície do dispositivo diário posicionado no isocentro e compare o campo de luz com o indicador de cada jaw. Se usar o dispositivo para medir o campo de radiação, coloque a superfície no isocentro, e não o plano dos detectores.'],
+    [PG, 'Verifique cada jaw individualmente para pelo menos um ajuste de colimador; pode ser o mesmo campo usado no dispositivo diário. É uma inspeção visual para detectar erros grosseiros (2 mm por jaw).']
+  ],
+  'D-SEG-01': [
+    [TG, '(a) Com o feixe ligado (ex.: no warm-up), abra a porta: o feixe deve cortar imediatamente. (b) Com a porta aberta, tente ligar o feixe: deve permanecer desligado. Confirme pelo console e pelo monitor de área. O mesmo teste serve para o indicador de beam-on.'],
+    [PG, 'Diariamente, confirme que o feixe termina se a porta for aberta.']
+  ],
+  'D-SEG-02': [
+    [TG, 'Diário: com a porta aberta, acione o fechamento e, de uma posição segura, ative o dispositivo de parada de emergência (barra, sensor de proximidade ou de movimento) com a porta a meio caminho. A porta deve parar.'],
+    [PG, 'Anual (frequência definida pelo físico médico responsável conforme o tipo de porta): verifique que a porta para ou reverte quando obstruída e teste a abertura de emergência (bateria, abertura manual etc.).']
+  ],
+  'D-SEG-03': [
+    [B, 'Coloque um dispositivo sonoro na mesa (ou peça a alguém para falar) e, do console, confirme imagem e som. Depois fale pelo intercomunicador do console e confirme que é ouvido na sala. O PG 8.b exige ao menos um canal de áudio e um de vídeo funcionando para uso clínico.']
+  ],
+  'D-SEG-04': [
+    [B, 'Com a porta fechada, confirme que os indicadores de beam-on (console e porta) acendem com o feixe ligado e apagam com ele desligado; pode haver indicadores separados para MV e kV. O PG 8.b pede, anualmente, a verificação de todos os indicadores dentro e fora da sala.']
+  ],
+  'D-SEG-05': [
+    [PG, 'Teste um dispositivo anticolisão por dia, em rodízio, de modo que todos sejam verificados rotineiramente: laserguard, touch guards do braço de imagem e do EPID. Os touch guards dos cones de elétrons são vistos no anual ([[A-MEC-07|M12]]).']
+  ],
+  'D-SEG-06': [
+    [TG, 'Do lado de fora, com a porta fechada, confirme que o monitor de área indica ausência de radiação com o feixe desligado e acende com o feixe ligado.']
+  ],
+  'D-SEG-07': [
+    [TG, 'Acople o acessório estereotáxico com um feixe não estereotáxico programado: o equipamento deve gerar interlock. Siga o procedimento do fabricante, programe um feixe estereotáxico e entregue uma dose de QA. Remova o acessório e tente entregar de novo: o feixe deve ser bloqueado. A critério do físico médico responsável, faça apenas nos dias com procedimentos estereotáxicos.']
+  ],
+  'D-CUN-01': [
+    [PG, 'Verifique a funcionalidade das cunhas internas ou formadas pelo colimador. Se o dispositivo diário permitir, meça o output da cunha mais íngreme e compare com o baseline do anual (2%).'],
+    [TG, 'Para EDW / cunha virtual / universal: execute um campo com cunha e confirme que a entrega ocorre sem interlocks (checagem funcional de software).']
+  ],
+
+  /* ------------------------------ SEMANAL ------------------------------ */
+  'S-MLC-01': [
+    [PG, 'Faça um picket fence quantitativo (ou teste equivalente) em vários ângulos de gantry ou em arco, para detectar erros por gravidade, em todas as lâminas e backup jaws, em posições clinicamente relevantes. O teste só visual não basta, a menos que inclua uma referência com deslocamento conhecido de 0,5 mm. A análise de log files sozinha não substitui a medida. Acompanhe a tendência semanal das posições.'],
+    [TG, 'O picket fence qualitativo, feito com EPID ou filme, procura desalinhamentos visíveis entre as faixas; o TG-198 sugere combinar com o QA da manhã.']
+  ],
+
+  /* ------------------------------ MENSAL ------------------------------ */
+  'M-DOS-01': [
+    [TG, 'Use câmara e eletrômetro calibrados (ADCL/SSDL, até 2 anos, ou com calibração cruzada) em água ou água sólida, na geometria da calibração anual (DFS/DFI, profundidade próxima da do TG-51). Deixe fantoma e câmara equilibrarem com a temperatura da sala e aqueça o eletrômetro (10–15 min). Faça 3 leituras por energia, com variação de até ±0,5%. Aplique as correções (kTP etc.) e expresse o resultado em cGy/MU. Ajuste o output se passar de ±2% e repita a medida. Após qualquer ajuste, reverifique o dispositivo diário.'],
+    [PG, 'O sistema secundário (água sólida ou água) deve estar vinculado ao primário (TG-51). O físico médico responsável deve definir um limiar menor, de tolerância, a partir do qual recalibra o feixe.']
+  ],
+  'M-DOS-02': [
+    [TG, 'Faça junto com o output mensal, na mesma montagem. Compare a contagem da câmara monitora secundária com a primária (tolerância ±2%) e confira visualmente o contador de MU de backup do console, que deve ser idêntico ao primário.']
+  ],
+  'M-DOS-03': [
+    [TG, 'Na montagem do output mensal, meça na taxa de dose clínica padrão e nas taxas usadas em outras técnicas (SRS, IMRT, EDW) e compare o output por MU entre elas (±2%). Em FFF, atenção à saturação do eletrômetro em taxas muito altas. Não se aplica a máquinas nIMRT.']
+  ],
+  'M-DOS-04': [
+    [TG, 'Use o dispositivo diário ou um arranjo (array, EPID) com baseline próprio e sempre a mesma geometria e equipamento. Meça no mínimo o eixo central e quatro pontos a 80% da largura do campo, nos eixos radial e transversal. Aplique as correções do detector e calcule o desvio de cada ponto em relação à razão off-axis do baseline (±1%). Repita para todas as energias de fótons e elétrons.'],
+    [PG, 'Mensalmente, revise as medidas off-axis diárias ou meça o perfil com outro dispositivo (limite de 2%). Sem dispositivo diário, meça um ponto fora do eixo a pelo menos metade da distância à borda (ex.: ±2,5 cm em 10x10), alternando a direção a cada dia.']
+  ],
+  'M-DOS-05': [
+    [TG, 'Junto com o output de elétrons: faça uma série de 3 leituras numa segunda profundidade conhecida e calcule a razão entre essa leitura e a da profundidade de calibração. Compare com o baseline (±2% da razão ou ±2 mm). Pode-se usar um array com filtros de energia.'],
+    [PG, 'Se o dispositivo diário monitora a energia de elétrons, revise as medidas diárias; senão, meça. O critério é uma mudança equivalente a menos de 2 mm em R50.']
+  ],
+  'M-DOS-06': [
+    [PG, 'Revise a constância de energia do dispositivo diário. Se não houver, use um método que avalie %dd(10)x ou equivalente (TPR20/10, ou indiretos como TPR15/5), correlacionado aos dados de referência. Limite: 1% de mudança relativa em relação ao baseline do anual ou ao TPS.']
+  ],
+  'M-DOS-07': [
+    [PG, 'Para cada energia usada em entregas dinâmicas, teste mensalmente os componentes de controle dinâmico: velocidade de gantry × taxa de dose e velocidade das lâminas × taxa de dose (ex.: planos DICOM de teste do fabricante). Compare cada região com um campo aberto de mesmo objetivo de dose. Em IMRT sliding window sem VMAT, use o equivalente com gantry estático. As energias podem ser alternadas mês a mês. O limite é 3% (ou especificação do fabricante); se este teste substituir o [[A-DOS-12|D8]], passa a ser 2%.']
+  ],
+  'M-MEC-01': [
+    [TG, 'Use filme com as bordas do campo de luz marcadas (caneta ou alfinete) ou com marcadores radiopacos alinhados à luz, ou um dispositivo eletrônico / imagem MV com software capaz de resolver menos que a tolerância. Teste campos simétricos e assimétricos com a mesma tolerância (±2 mm por jaw), para todas as energias de fótons com setup clínico pela luz.'],
+    [PG, 'Exige no mínimo anualmente (jaws e MLC) e após qualquer serviço em espelho, lâmpada ou cabeçote; com mais frequência se a luz for muito usada clinicamente ou em outros testes. O físico médico responsável pode adotar limite mais apertado que 2 mm.']
+  ],
+  'M-MEC-02': [
+    [TG, 'Primeiro determine o isocentro mecânico: walk-out do retículo (crosshair) sagital com gantry ±45°, ajustando a altura da mesa, ou front pointer. Nivele o colimador (nível ou marcas a ~130 cm). Com todos os eixos em zero, alinhe uma ferramenta de lasers ao retículo e verifique cada laser. Verifique também fora do plano do isocentro, onde ficam as marcas de pele. Em SRS/SBRT com lasers como setup primário, use Winston-Lutz.'],
+    [PG, 'O físico médico responsável pode monitorar a avaliação diária (limite mais apertado, de 1 mm) ou avaliar independentemente o sistema de posicionamento com 1 mm.']
+  ],
+  'M-MEC-03': [
+    [TG, 'Colimador: com a mesa a 130 cm e as marcas usadas para nivelar o colimador, gire ±90° e alinhe o retículo (crosshair) às marcas, anotando o display; alternativamente, use um nível com gantry a 90°/270°, girando-o 180° para anular o erro do nível. Gantry: apoie um nível no suporte de acessórios nos 4 ângulos cardeais, também girando 180°. Seja mais rigoroso a 0°/180° em tratamentos a distância estendida e a 90°/270° em TBI/TSET. Tolerância ±1°.'],
+    [PG, 'Teste nos ângulos cardeais, incluindo o encoder separado do sistema de imagem, se houver. Limite: 0,5°.']
+  ],
+  'M-MEC-04': [
+    [PG, 'Se o graticulado físico for usado clinicamente, confirme que está correto dentro de 2 mm. Se só houver graticulado digital, siga o MPPG 2.']
+  ],
+  'M-MEC-05': [
+    [TG, 'Com campo 10x10 e papel milimetrado/template a 100 cm, registre a projeção do centro do retículo (crosshair) nos ângulos de colimador 0°, 90° e 270°. O resultado é o raio do menor círculo que contém todas as projeções (≤1 mm).'],
+    [PG, 'Teste se o retículo (crosshair) marca o eixo central no paciente, se o ODI for usado no setup ou se o retículo servir de referência no QA. O walk-out deve ser menor que 2 mm, de modo que o retículo fique sempre a até 1 mm do eixo de rotação do colimador.']
+  ],
+  'M-MEC-06': [
+    [TG, 'Longitudinal e lateral: papel milimetrado/régua a 100 cm alinhado ao retículo (crosshair); desloque a mesa uma distância conhecida (ex.: 15 cm) e compare com o display. Vertical: use ODI e front pointer, subindo e descendo ±10 cm. Rotação: escala mecânica do piso a ±90° ou, se não for confiável, alinhe o retículo sagital ao deslocamento longitudinal da mesa. Inclua um teste absoluto (ex.: leitura vertical a 100 cm de DFS no tampo).'],
+    [PG, 'Absoluto: sem mudança na leitura de posições clínicas conhecidas (2 mm / 1°). Relativo: mover distâncias conhecidas (ex.: 20 cm e 30°) com 1 mm e 0,5°; pode deslocar um fantoma e retorná-lo pelo sistema de posicionamento. Dispensável se o MPPG 2 (IGRT) já cobre os deslocamentos.']
+  ],
+  'M-MEC-07': [
+    [TG, 'Alinhe papel milimetrado/template ao retículo (crosshair) (colimador 0°, 100 cm). Ajuste os jaws para vários tamanhos que cubram a faixa clínica e compare com o display, para jaws superiores e inferiores.'],
+    [PG, 'Pelo menos dois ajustes na faixa clínica, incluindo o menor campo usado (inclusive jaw tracking), de preferência com o campo de radiação (filme ou EPID). Limite: 2 mm por jaw ou o desvio acumulado que cause 2% no fator de output, o que for menor. Com campos <3x3 cm, garanta também simetria de 1 mm.']
+  ],
+  'M-MEC-08': [
+    [TG, 'Com o mesmo setup do simétrico, posicione cada jaw individualmente em 0,0 (eixo central) e em 10,0 cm e compare a borda com o display. Para match de campos no eixo central, a tolerância é ±1 mm por jaw.']
+  ],
+  'M-MEC-09': [
+    [TG, 'Gire colimador e gantry até a combinação que deixa a trava voltada para o chão. Insira cada cunha e a bandeja de blocos no slot e confirme que ficam travadas com segurança. Repita para todas as cunhas e para a bandeja.']
+  ],
+  'M-MEC-10': [
+    [TG, 'Com gantry a 0°, insira a bandeja com bloco e confirme a trava. Meça o desvio do eixo marcado na bandeja em relação ao retículo (crosshair) a 0°, 90°, 180° e 270°, com a trava voltada para o chão a 90°/270° (±2 mm). Pode ser omitido se não houver pacientes tratados com blocos.']
+  ],
+  'M-CUN-01': [
+    [TG, 'Verificação visual (só com campo de luz visível; abra o colimador além da cunha e meça a sombra da borda) ou dosimétrica no eixo central ou off-axis, comparando com o baseline. Meça girando a cunha ou o colimador 180° e compare a média das duas leituras. Use a cunha de 60°. Tolerância: ±2 mm visual e ±2% dosimétrico.'],
+    [PG, 'Para cunhas físicas externas: verifique o posicionamento da cunha na bandeja, da bandeja e da trava no cabeçote, por exemplo com marcas riscadas. Teste todas as cunhas clínicas; a repetibilidade deve ser de 1 mm.']
+  ],
+  'M-CUN-02': [
+    [TG, 'Com uma bandeja em branco, compare a marcação com o retículo (crosshair), ou faça uma verificação dosimétrica contra uma distribuição conhecida (câmara no eixo, array, filme ou EPID). Tolerância de ±1 mm no isocentro.']
+  ],
+  'M-SEG-01': [
+    [TG, 'Laserguard: ligue o sistema, coloque um fantoma na mesa próximo ao colimador (ex.: 10 cm) e gire o gantry em direção a ele; o movimento deve parar antes da colisão. Touch guard: gire o gantry e pressione cada sensor; com ele acionado, tente mover gantry, colimador e mesa, que devem ficar bloqueados. Repita para todos os sensores.']
+  ],
+  'M-GAT-01': [
+    [TG, 'Com o paciente de QA no software de gating (traço respiratório de um fantoma oscilante com bloco marcador) e a mesma montagem do output mensal, meça o output com o feixe com gating e compare com o feixe estático sem gating (±2%).']
+  ],
+  'M-GAT-02': [
+    [TG, 'Com o fantoma oscilante e as janelas de fase/deslocamento definidas, observe o feixe: ele deve ligar e desligar nas fases/limiares configurados.']
+  ],
+  'M-GAT-03': [
+    [TG, 'Coloque o bloco marcador (RPM) ou outro substituto (cinta Anzai, espirômetro) no fantoma oscilante, abra um paciente de QA e crie uma sessão. O sistema deve exibir o traço respiratório corretamente e permitir ajustar fase e limiares de deslocamento.']
+  ],
+  'M-GAT-04': [
+    [TG, 'Abra o paciente de QA e interrompa a comunicação com o sistema de monitoramento (ex.: tape a câmara ou desconecte o sinal). Tente entregar o feixe com gating: um interlock deve impedir o feixe.']
+  ],
+  'M-MLC-01': [
+    [PG, 'Entregue um plano VMAT ou IMRT clinicamente relevante e complexo num fantoma com um detector pequeno (micro-câmara, cintilador) na região do alvo. Compare a dose pontual medida com a do TPS no mesmo ponto (2%; gama não é suficiente). Basta uma energia; quem faz VMAT e sliding window testa só VMAT.']
+  ],
+  'M-VMAT-01': [
+    [TG, 'Transfira o plano do paciente para o fantoma no TPS, calcule e exporte a dose DICOM. Entregue no acelerador com fantoma, filme ou EPID e compare medido × calculado pelos critérios do TG-218. Avalie ao menos um plano VMAT por mês por máquina; sem pacientes, use o de um paciente prestes a iniciar ou o plano do anual.']
+  ],
+
+  /* ------------------------------ ANUAL ------------------------------ */
+  'A-CFG-01': [
+    [PG, 'Revise anualmente todas as definições do controlador estabelecidas no comissionamento e no TPS: offsets das lâminas do MLC, ajustes de colimador por aplicador de elétrons, parâmetros de feixe e interlocks. Faça a mesma revisão após atualizações ou upgrades de software, que respondem por parte importante dos incidentes relatados.']
+  ],
+  'A-DOS-01': [
+    [B, 'Calibração absoluta pelo TG-51 (ou sucessor) em água, com câmara e eletrômetro rastreados (calibração em até 2 anos). Corrija antes qualquer mudança de energia ou perfil detectada. Resultado dentro de 1% do esperado no TPS (ex.: 1,000 cGy/MU em dmax, 10x10, DFS 100). Em seguida, intercompare os sistemas secundário (mensal) e terciário (diário) para restabelecer os baselines.'],
+    [PG, 'A calibração anual deve ser validada externamente (TLD/OSLD do IROC, outro físico médico com equipamento independente ou equivalente).']
+  ],
+  'A-DOS-02': [
+    [TG, 'Em tanque de água com câmara de alta resolução (ou filme/array, se o baseline foi feito com o mesmo dispositivo). Meça no mínimo 10x10 e 40x40 (ou o maior campo) em dmax e 10 cm. No 1º anual, meça 5x5, 10x10, 20x20 e 40x40; nos seguintes, basta um campo ≥30x30 junto com a PDP. Calcule com a mesma fórmula do comissionamento (80% da largura) e compare com o baseline (±1%). FFF segue o mesmo método.'],
+    [PG, 'Prefere comparar o perfil medido diretamente ao do TPS (ver [[A-DOS-04|A-DOS-04]]) e mantém planura e simetria como métricas de acompanhamento e de comunicação com o fabricante.']
+  ],
+  'A-DOS-03': [
+    [TG, 'Em água com câmara de alta resolução (ou filme/array com baseline próprio). Use o maior aplicador de cada energia, numa profundidade (de referência ou a do comissionamento). Avalie os 80% centrais nos eixos in-plane e cross-plane com a mesma fórmula do comissionamento (±1%). No 1º anual, use dois aplicadores (10x10 e 25x25).']
+  ],
+  'A-DOS-04': [
+    [PG, 'Em água ou com array calibrado de modo a permitir comparação com o TPS. No mínimo o maior campo possível (ex.: 30x30 fótons, 25x25 elétrons), além de uma profundidade sem contaminação eletrônica (fótons) ou uma clínica (elétrons), e o menor campo clínico (inclui jaw tracking). Compare com o perfil calculado no TPS em fantoma virtual de água: dentro de 2% nos 80% centrais. Sem ferramenta de comparação, compare ponto a ponto, com no mínimo 4 pontos por direção (os pontos de 80% da FWHM e os pontos médios até o eixo). Se no comissionamento o modelo já estava perto de 2%, use 1% do valor obtido no comissionamento.']
+  ],
+  'A-DOS-05': [
+    [TG, 'Em tanque de água, adquira PDP (ou TMR) ao menos no campo de calibração (10x10) para cada energia de fótons e compare com o baseline do comissionamento (PDP10 ou TMR20/10, ±1%). Se a planura foi usada no comissionamento como substituto de qualidade de feixe, o mesmo dispositivo pode ser usado.'],
+    [PG, 'Medida de dois pontos (TPR20/10 ou %dd(10)x) ou, idealmente, curva completa em água nas condições de referência, comparada ao TPS no ponto de referência (1%).']
+  ],
+  'A-DOS-06': [
+    [TG, 'Mesmo setup da qualidade de fótons: adquira curvas de profundidade (ao menos nos aplicadores 10x10 e 25x25) e compare o R50 medido com o baseline (±1 mm).'],
+    [PG, 'Medida pontual de I50/R50 ou curva completa de ionização. Se a medida pontual indicar mudança maior que 2 mm, confirme com varredura completa em água.']
+  ],
+  'A-DOS-07': [
+    [TG, 'Reproduza as condições do comissionamento (DFS/DFI, profundidade, fantoma). Meça o 10x10 de referência com 3 leituras (variação até ±0,5%) e depois o menor campo clínico, um intermediário e o maior (ex.: 2x2, 10x10, 20x20, 40x40). Divida cada leitura pela do 10x10 e compare com os fatores do comissionamento: ±2% para campos <4x4 e ±1% para ≥4x4. Em campos pequenos, use detectores adequados (micro-câmara, diodo, cintilador).']
+  ],
+  'A-DOS-08': [
+    [PG, 'Valide o fator de output de um campo pequeno definido por MLC (2x2 ou menor) contra o TPS nas mesmas condições (2%; para 1x1 ou menor, 5%). Use detector e fatores de correção adequados (TRS-483, TG-155, MPPG 9) e reconheça quando o equipamento disponível não é apropriado. O PG 8.b (D11) também pede validar o menor campo definido por jaws, incluindo jaw tracking.']
+  ],
+  'A-DOS-09': [
+    [TG, 'Nas condições do comissionamento (normalmente em dmax e normalizado ao aplicador 10x10 ou ao de referência da clínica), meça o menor aplicador clínico, o de referência e o maior. Compare com os fatores do comissionamento (±2%). Repita para cada energia.']
+  ],
+  'A-DOS-10': [
+    [TG, 'Teste toda a faixa de MU usada clinicamente, em feixes estáticos e segmentados (step-and-shoot, field-in-field). Por exemplo, entregue 400 MU como referência e depois séries de poucas MU (ex.: 2 MU repetidas) e compare a dose por MU. Tolerância ±2% acima de 5 MU e ±5% entre 2 e 4 MU.'],
+    [PG, 'A dose/MU deve ficar dentro de 2% da obtida na calibração em toda a faixa clínica. Para campos segmentados, varie as MU por segmento até o mínimo permitido e compare com o campo estático de mesmo tamanho ou com o TPS.']
+  ],
+  'A-DOS-11': [
+    [B, 'Para cada energia de elétrons, entregue a faixa de MU usada clinicamente no setup de referência e compare a dose por MU com a da calibração (±2%).']
+  ],
+  'A-DOS-12': [
+    [PG, 'Teste toda a faixa de taxas de dose clínicas (estáticas e a faixa permitida em entregas dinâmicas) e compare com a taxa de calibração (±2%). Os testes de controle dinâmico ([[M-DOS-07|D5]]) podem bastar.'],
+    [TG, 'Na montagem do output, meça em cada taxa de dose disponível e normalize pela taxa clínica padrão. Atenção à saturação do eletrômetro com FFF.']
+  ],
+  'A-DOS-13': [
+    [TG, 'Opções: dispositivo diário montado no gantry, câmara no ar com capa de buildup no isocentro, câmara ou filme em água sólida, ou fantomas cilíndricos. Meça no mínimo nos 4 ângulos cardeais e compare com gantry 0° (±1%).'],
+    [PG, 'Pode-se deitar o fantoma de lado na mesa ou usar suporte no gantry. Sem suporte no gantry, aceita-se 2% a 180°.']
+  ],
+  'A-DOS-14': [
+    [B, 'Mesmo método dos fótons, para cada energia de elétrons, comparando com gantry 0° (±1%). O PG 8.b dispensa o gantry a 180° para elétrons se eles não forem usados clinicamente próximos dessa angulação.']
+  ],
+  'A-DOS-15': [
+    [TG, 'Use filme no isocentro com buildup, ou array montado no gantry (ideal) ou apoiado na mesa. Se o array estiver na mesa, a medida a 180° é atenuada pela mesa: posicione-o fora da extremidade ou omita esse ângulo. Compare os pontos off-axis com os de gantry 0° (±1%).'],
+    [PG, 'Ângulos convenientes: 90°, 180° e 270°. Sem array, meça um ponto por quadrante (+X, −X, +Y, −Y) a ±5 cm do eixo num campo 20x20. Aceita-se 2% a 180°.']
+  ],
+  'A-DOS-16': [
+    [TG, 'Entregue arcos (não SRS e SRS, conforme o uso) cobrindo a faixa clínica de MU, graus de rotação e MU/grau. Confira no console (ou em log/trajetória) as MU entregues e os ângulos de início e fim. Repita para todas as energias usadas em arco.'],
+    [PG, 'Necessário quando o arco é usado sem entrega dinâmica (sem [[M-DOS-07|D5]]). Limite: 2% das MU totais e 2° ao longo do arco.']
+  ],
+  'A-DOS-17': [
+    [TG, 'Com o mesmo setup da linearidade/output, faça 3 leituras com e sem cunha em condições de referência. Calcule a razão (com cunha / aberto) e compare com o fator de transmissão do baseline (±2%). Teste todos os ângulos usados clinicamente.']
+  ],
+  'A-CUN-01': [
+    [PG, 'Meça no mínimo a cunha mais íngreme usada clinicamente, em todas as energias, e compare os pontos off-axis dos 80% centrais com o TPS (2%). Se mais de um jaw puder formar a cunha (ex.: EDW Y1/Y2), teste cada um.']
+  ],
+  'A-CUN-02': [
+    [PG, 'Meça a dose em campos com cunha para um subconjunto de ângulos, em todas as energias (inclusive IN/OUT, se usar outro jaw), por dose absoluta ou fator de cunha, comparando com o TPS (2%).']
+  ],
+  'A-TBI-01': [
+    [TG, 'Entre no modo clínico e programe um tratamento TBI/TSET (ou envie um paciente de teste pelo R&V). Confirme que todos os interlocks são liberados e que a entrega ocorre.'],
+    [PG, 'Verifique output, energia e OAF de cada modo especial na geometria clínica, com acessórios. Os limites são os do feixe padrão, salvo limitação documentada e comunicada ao médico. Modos especiais que não sejam mantidos para uso clínico devem ser descomissionados.']
+  ],
+  'A-TBI-02': [
+    [TG, 'TBI: meça PDP/TMR na distância estendida (ex.: fantoma de água sólida, câmara a meia espessura, vários pontos em profundidade) e compare com o comissionamento (±5%). TSET: PDP com câmara de placas paralelas (±3 mm de deslocamento). Avalie também os fatores off-axis no plano de tratamento (±5%).']
+  ],
+  'A-TBI-03': [
+    [TG, 'Calibre o output na distância estendida, com a câmara na posição de tratamento e as condições clínicas (campo, energia, acessórios), e compare com o baseline do comissionamento (±3%). Verifique o efeito de polaridade do sistema de medida.']
+  ],
+  'A-TBI-04': [
+    [TG, 'Com câmara nas condições do modo, faça 3 leituras com e sem cada acessório (bandeja, spoiler, compensadores). Para materiais de espessura variável, como sacos de arroz, teste várias espessuras. Calcule a transmissão e compare com o baseline (±2%). Recalibre os diodos de dosimetria in vivo nas condições de tratamento.']
+  ],
+  'A-MEC-01': [
+    [PG, 'Anualmente ou após serviço, avalie a constância de posição de cada jaw em função da gravidade (folga). Em Elekta, inclua cada banco do MLC. Compare com a especificação do fabricante e entenda o impacto clínico onde jaws definem bordas próximas a órgãos de risco. Outros testes que meçam todos os jaws/bancos no plano afetado pela gravidade podem substituir este.']
+  ],
+  'A-MEC-02': [
+    [TG, 'Monte o front pointer calibrado com gantry a 0° e coloque papel na mesa, quase tocando a ponta. Gire o colimador por toda a faixa, marcando a ponta no papel; as marcas devem caber num círculo com diâmetro menor que a tolerância (±1 mm do baseline). Deixe o pointer montado para os próximos testes.'],
+    [PG, 'O PG 8.b avalia a isocentricidade de radiação: prefira Winston-Lutz (raio ≤1 mm). Na falta dele, use star/spoke shot por eixo (círculo com diâmetro <2 mm).']
+  ],
+  'A-MEC-03': [
+    [TG, 'Com o front pointer montado, fixe um segundo pointer de ponta fina na extremidade da mesa, apontando para o isocentro do colimador. Gire o gantry 360° e acompanhe o desvio entre as pontas; os desvios devem caber num círculo menor que a tolerância.'],
+    [PG, 'Prefira Winston-Lutz combinando os eixos; na falta dele, faça um star shot de gantry (diâmetro <2 mm).']
+  ],
+  'A-MEC-04': [
+    [TG, 'Logo após o teste do colimador, desloque a mesa longitudinalmente até uma área limpa do papel. Gire a mesa 180° marcando a posição do pointer; as marcas devem caber num círculo menor que a tolerância. Se colimador, gantry e mesa estiverem dentro do limite, o pointer em G0/C0 representa o isocentro mecânico.'],
+    [PG, 'Em Varian, o eixo da mesa só precisa ser testado com um dispositivo de colimação (jaws ou MLC).']
+  ],
+  'A-MEC-05': [
+    [TG, 'Faça Winston-Lutz (preferido) ou star shot: posicione a esfera (5–6 mm) no isocentro mecânico (pointer/lasers), adquira imagens com filme ou EPID em vários ângulos de gantry, colimador e mesa, e calcule por software o deslocamento entre o centro da esfera e o centro do campo. Tolerância: ±2 / ±2 / ±1 mm (nIMRT / IMRT / SRS).'],
+    [PG, 'O WL deve cobrir todas as combinações clínicas de colimador, gantry e mesa (raio ≤1 mm), com jaws e MLC. Analise a causa de falhas: jaws assimétricos, por exemplo, também reprovam o WL.']
+  ],
+  'A-MEC-06': [
+    [PG, 'O mesmo teste de isocentricidade de radiação ([[A-MEC-05|M11]]), feito com aberturas de MLC. Raio ≤1 mm no WL ou diâmetro <2 mm no star shot. A mesa precisa ser testada só com jaws ou só com MLC.']
+  ],
+  'A-MEC-07': [
+    [PG, 'Para cada cone clínico e todas as energias disponíveis: acople o cone e confirme que o código é lido corretamente e que os jaws vão para a posição certa. Inspecione a integridade física, os touch guards e os interlocks (detecção e codificação de inserts).'],
+    [TG, 'Tente selecionar um feixe de elétrons sem aplicador ou com o aplicador errado: o interlock deve impedir a entrega.']
+  ],
+  'A-MEC-08': [
+    [PG, 'Confirme que todo acessório montado no cabeçote (incluindo a bandeja de blocos) trava corretamente e não se desloca a ponto de afetar a dose com a rotação do gantry.']
+  ],
+  'A-MEC-09': [
+    [TG, 'Com a mesa totalmente estendida, marque a posição de referência no isocentro (retículo (crosshair), pointer ou lasers). Distribua uma carga de ~45–70 kg sobre o tampo e meça o afundamento no isocentro e na extensão máxima, comparando com o baseline (±2 mm).'],
+    [PG, 'Para mesa robótica, repita anualmente o teste de deslocamento sob carga (ver [[A-MEC-12|A-MEC-12]]).']
+  ],
+  'A-MEC-10': [
+    [TG, 'Fixe papel milimetrado alinhado ao retículo (crosshair) no isocentro e gire a mesa em passos de 45° (até ±90°), usando o retículo e a grade para obter o ângulo real. Compare com o display.']
+  ],
+  'A-MEC-11': [
+    [TG, 'Com a mesa no nível do isocentro, fixe uma trena ao longo de toda a excursão de cada eixo. Projete o retículo (crosshair) na trena e mova a mesa em intervalos, comparando o display com a trena. Registre o percurso máximo de cada eixo (lateral, longitudinal e vertical).']
+  ],
+  'A-MEC-12': [
+    [PG, 'Diário (ou semanal) quando usada em procedimentos de alto risco: verifique os 6 graus de liberdade (1 mm e 0,5°), o que pode ser incorporado ao teste de imagem do MPPG 2. Mensal, se não for testada antes. Anual: repita sob carga relevante, não necessariamente a máxima do fabricante.']
+  ],
+  'A-MEC-13': [
+    [TG, 'Acople cada acessório estereotáxico: o equipamento deve indicar interlock. Libere conforme o fabricante e confirme que o código e os jaws do acessório estão corretos. Entregue uma dose de QA, remova o acessório e confirme que a entrega fica bloqueada. Teste também os bloqueios de movimento (motion lockouts).']
+  ],
+  'A-SEG-01': [
+    [PG, 'Confirme que existe procedimento escrito de emergência e teste anualmente: contador de backup, beam off, botões de emergência (EPO), acionamento redundante da mesa e demais recursos. Parte pode ser feita pela manutenção, mas cabe ao físico médico responsável garantir a execução. Inclua os interlocks exigidos por lei.']
+  ],
+  'A-SEG-02': [
+    [PG, 'O físico médico responsável define quais testes de segurança adicionais são necessários e com que frequência, conforme a prática clínica, as recomendações do fabricante e a legislação local.']
+  ],
+  'A-SEG-03': [
+    [TG, 'Revise os manuais do acelerador e dos sistemas auxiliares e determine quais testes de segurança do fabricante cabem ao serviço. Se forem feitos na manutenção preventiva, o físico confirma que foram feitos no ano. Leia avisos, boletins técnicos e notificações de segurança, que devem ser assinados e datados pelo físico médico responsável com a ação tomada.']
+  ],
+  'A-GAT-01': [
+    [TG, 'Com um par de câmaras em profundidades diferentes (ex.: 10 e 20 cm) ou medida equivalente de PDP, compare a razão do feixe com gating com a do feixe sem gating (±2%), usando janelas de gating curtas (feixe ligando por pouco tempo).']
+  ],
+  'A-GAT-02': [
+    [TG, 'Use um fantoma com movimento programável e filme ou detector para registrar quando o feixe liga e desliga. Compare os instantes de ativação com os esperados para a fase/deslocamento configurados (±100 ms).']
+  ],
+  'A-GAT-03': [
+    [TG, 'Mova o substituto respiratório com padrão conhecido (fantoma programável) ou aplique estímulos conhecidos (ex.: sensor de pressão da cinta) e confirme que fase e deslocamento reportados pelo sistema correspondem ao movimento real (±100 ms).']
+  ],
+  'A-GAT-04': [
+    [TG, 'Teste todos os interlocks do sistema de gating (perda de sinal, bloqueio da câmara, saída do paciente de QA da janela) e confirme que cada um impede a entrega do feixe.']
+  ],
+  'A-VMAT-01': [
+    [TG, 'Mesmo método do PSQA mensal com planos de referência. O baseline de pass rate vem do comissionamento VMAT ou do anual anterior. Se o QA VMAT falhar com os demais testes do anual aprovados, repetir o teste de aceitação VMAT do fabricante pode restabelecer os resultados.']
+  ],
+  'A-VMAT-02': [
+    [TG, 'Com o fantoma de QA, entregue o campo VMAT de teste e analise. Repita interrompendo o feixe durante a entrega e retome o tratamento. Compare o pass rate da entrega interrompida com o da contínua (±1%).']
+  ]
+};
+
+/* =====================================================================
+   MOTOR DE CÁLCULO — expande linhas, calcula desvios e avalia aprovação
+   ===================================================================== */
+const num = x => (x === '' || x === null || x === undefined || isNaN(+x)) ? null : +x;
+const fmt = (x, d = 2) => (x === null || x === undefined || isNaN(x)) ? '—' : (+x).toFixed(d).replace('.', ',');
+
+/* Pressão: fator para kPa. mmHg é o padrão em novas medidas; registros antigos sem unidade estavam em kPa. */
+const P_UNITS = { mmHg: 0.1333224, kPa: 1, mbar: 0.1 };
+const P_DEC = { mmHg: 1, kPa: 3, mbar: 1 };
+const pKPa = v => num(v.P) === null ? null : +v.P * (P_UNITS[v.P_u || 'kPa'] || 1);
+
+const CALCS = {
+  pct: {
+    unit: '%', fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Baseline', ref: 1 }],
+    fn: v => (num(v.med) !== null && num(v.ref)) ? { v: (v.med / v.ref - 1) * 100 } : null
+  },
+  diff: {
+    unit: '', fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Referência', ref: 1 }],
+    fn: v => (num(v.med) !== null && num(v.ref) !== null) ? { v: v.med - v.ref } : null
+  },
+  cm: {
+    unit: 'mm', fields: [{ k: 'nom', l: 'Nominal (cm)', ref: 1 }, { k: 'med', l: 'Medido (cm)' }],
+    fn: v => (num(v.med) !== null && num(v.nom) !== null) ? { v: (v.med - v.nom) * 10 } : null
+  },
+  dev: {
+    unit: 'mm', fields: [{ k: 'dev', l: 'Desvio medido' }],
+    fn: v => num(v.dev) !== null ? { v: +v.dev } : null
+  },
+  fs: {
+    unit: 'mm', fields: [{ k: 'x', l: 'Medido X (cm)' }, { k: 'y', l: 'Medido Y (cm)' }],
+    fn: (v, c) => {
+      const m = String(c.row.label).match(/([\d,.]+)\s*x\s*([\d,.]+)/);
+      if (!m) return null;
+      const nx = +m[1].replace(',', '.'), ny = +m[2].replace(',', '.');
+      const dx = num(v.x) !== null ? (v.x - nx) * 10 : null, dy = num(v.y) !== null ? (v.y - ny) * 10 : null;
+      if (dx === null && dy === null) return null;
+      const d = [dx, dy].filter(z => z !== null).sort((a, b) => Math.abs(b) - Math.abs(a))[0];
+      return { v: d, info: `ΔX ${fmt(dx, 1)} · ΔY ${fmt(dy, 1)} mm` };
+    }
+  },
+  outTP: {
+    unit: '%', fields: [
+      { k: 'L1', l: 'M1 (nC)' }, { k: 'L2', l: 'M2 (nC)' }, { k: 'L3', l: 'M3 (nC)' },
+      { k: 'T', l: 'T (°C)', share: 1 }, { k: 'P', l: 'P', share: 1, units: P_UNITS }, { k: 'ref', l: 'Baseline corr. (nC)', ref: 1 }],
+    fn: v => {
+      const L = [v.L1, v.L2, v.L3].map(num).filter(x => x !== null);
+      const P = pKPa(v);
+      if (!L.length || num(v.T) === null || !P || !num(v.ref)) return null;
+      const mean = L.reduce((a, b) => a + b, 0) / L.length;
+      const ktp = ((273.15 + +v.T) / 295.15) * (101.325 / P);
+      const mc = mean * ktp;
+      return { v: (mc / v.ref - 1) * 100, info: `M̄ ${fmt(mean, 3)} · P ${fmt(P, 2)} kPa · kTP ${fmt(ktp, 4)} · Mcorr ${fmt(mc, 3)}` };
+    }
+  },
+  flatsym: {
+    unit: '%', fields: [{ k: 'fl', l: 'Planura (%)' }, { k: 'flr', l: 'Planura base', ref: 1 }, { k: 'sy', l: 'Simetria (%)' }, { k: 'syr', l: 'Simetria base', ref: 1 }],
+    fn: v => {
+      const a = (num(v.fl) !== null && num(v.flr) !== null) ? v.fl - v.flr : null;
+      const b = (num(v.sy) !== null && num(v.syr) !== null) ? v.sy - v.syr : null;
+      if (a === null && b === null) return null;
+      const d = [a, b].filter(z => z !== null).sort((x, y) => Math.abs(y) - Math.abs(x))[0];
+      return { v: d, info: `ΔPlan ${fmt(a)} · ΔSim ${fmt(b)}` };
+    }
+  },
+  iso: {
+    unit: 'mm', fields: [{ k: 'dx', l: 'Δx (mm)' }, { k: 'dy', l: 'Δy (mm)' }],
+    fn: v => (num(v.dx) !== null || num(v.dy) !== null) ? { v: Math.hypot(num(v.dx) || 0, num(v.dy) || 0), info: 'raio' } : null
+  },
+  psqa: {
+    unit: '%', fields: [{ k: 'crit', l: 'Critério γ', text: 1, ref: 1, def: '3%/2mm, TH 10%' }, { k: 'gp', l: 'Pass rate (%)' }, { k: 'lim', l: 'Limite inst. (%)', ref: 1, def: 95 }],
+    fn: (v, c) => {
+      if (num(v.gp) === null) return null;
+      const lim = (num(v.lim) ?? 95) + (c.item.m.margin || 0);
+      return { v: +v.gp, pass: +v.gp >= lim, info: `exige ≥ ${fmt(lim, 1)}%` };
+    }
+  },
+  intr: {
+    unit: 'p.p.', fields: [{ k: 'gp0', l: 'Pass rate sem interrupção (%)' }, { k: 'gp1', l: 'Pass rate com interrupção (%)' }],
+    fn: v => (num(v.gp0) !== null && num(v.gp1) !== null) ? { v: v.gp1 - v.gp0 } : null
+  },
+  arc: {
+    unit: '%', fields: [{ k: 'mup', l: 'MU planejado' }, { k: 'mud', l: 'MU entregue' }, { k: 'gp', l: 'Graus planejados' }, { k: 'gd', l: 'Graus entregues' }],
+    fn: (v, c) => {
+      if (!num(v.mup) || num(v.mud) === null) return null;
+      const d = (v.mud / v.mup - 1) * 100;
+      const dg = (num(v.gp) !== null && num(v.gd) !== null) ? v.gd - v.gp : null;
+      const pass = Math.abs(d) <= c.tol + 1e-9 && (dg === null || Math.abs(dg) <= (c.item.m.tol2 ?? 2) + 1e-9);
+      return { v: d, pass, info: `Δgraus ${fmt(dg, 1)}°` };
+    }
+  },
+  norm: {
+    unit: '%', fields: [{ k: 'L', l: 'Leitura' }],
+    fn: (v, c) => {
+      if (num(v.L) === null) return null;
+      const refRow = c.siblings.find(r => String(r.sub) === String(c.item.m.refSub));
+      const rv = refRow && c.data.rows[refRow.key] ? num(c.data.rows[refRow.key].L) : null;
+      if (!rv) return { v: null, info: `falta leitura de ${c.item.m.refSub}` };
+      const per = c.item.m.perSub;
+      const a = per ? v.L / +String(c.row.sub).replace(',', '.') : +v.L;
+      const b = per ? rv / +String(c.item.m.refSub) : rv;
+      return { v: (a / b - 1) * 100, info: per ? `${fmt(a, 4)} /MU` : '' };
+    }
+  }
+};
+
+function energiesOf(machine, which) {
+  const p = (machine.photons || []), e = (machine.electrons || []);
+  return which === 'P' ? p : which === 'E' ? e : [...p, ...e];
+}
+
+/* Retorna [{key,label,group,sub,tol}] */
+function expandRows(item, machine) {
+  const m = item.m, cls = machine.cls ?? 1;
+  const pickTol = t => Array.isArray(t) ? t[cls] : t;
+  const asObj = r => typeof r === 'object' ? r : { l: r };
+  let rows = [];
+  if (typeof m.rows === 'string') {
+    rows = energiesOf(machine, m.rows).map(e => ({ key: e, label: e, group: '', sub: e, tol: pickTol(m.tol) }));
+  } else if (Array.isArray(m.rows)) {
+    rows = m.rows.map(asObj).map(r => ({ key: r.g ? r.g + ' | ' + r.l : r.l, label: r.l, group: r.g || '', sub: r.l, tol: pickTol(r.tol ?? m.tol), def: r.def }));
+  } else if (m.rows && m.rows.by) {
+    const groups = Array.isArray(m.rows.by) ? m.rows.by : energiesOf(machine, m.rows.by);
+    groups.forEach(gr => m.rows.sub.map(asObj).forEach(s => rows.push({
+      key: gr + ' | ' + s.l, label: s.l, group: gr, sub: s.l, tol: pickTol(s.tol ?? m.tol)
+    })));
+  }
+  return rows;
+}
+
+function fieldsOf(item) { return item.m.fields || CALCS[item.m.calc].fields; }
+function unitOf(item) { return item.m.unit ?? CALCS[item.m.calc].unit; }
+
+/* Avalia um item: retorna {rows, status, metric} */
+function evaluateItem(item, machine, data) {
+  data = data || {};
+  if (data.na) return { rows: [], status: 'na', metric: null };
+  if (item.m.k === 'check') {
+    const list = item.m.items || ['Funcionamento'];
+    const ch = data.checks || {};
+    const vals = list.map(l => ch[l] || '');
+    let status = 'empty';
+    if (vals.some(v => v === 'Falha')) status = 'fail';
+    else if (vals.every(v => v === 'OK' || v === 'N/A') && vals.some(v => v === 'OK')) status = 'ok';
+    else if (vals.every(v => v === 'N/A')) status = 'na';
+    else if (vals.some(v => v)) status = 'partial';
+    return { rows: list.map(l => ({ key: l, label: l, check: ch[l] || '', pass: ch[l] === 'OK' ? true : ch[l] === 'Falha' ? false : null })), status, metric: null };
+  }
+  const rows = expandRows(item, machine);
+  const calc = CALCS[item.m.calc];
+  const rd = data.rows || {};
+  const out = rows.map(r => {
+    const v = Object.assign({}, data.shared || {}, rd[r.key] || {});
+    if (v.na || r.tol === null || r.tol === undefined && item.m.calc !== 'psqa') {
+      return { ...r, na: true, pass: null, v: null };
+    }
+    const siblings = rows.filter(x => x.group === r.group);
+    const res = calc.fn(v, { row: r, item, tol: r.tol, siblings, data: { rows: rd } });
+    if (!res || res.v === null) return { ...r, v: null, pass: null, info: res && res.info };
+    const pass = res.pass !== undefined ? res.pass : Math.abs(res.v) <= r.tol + 1e-9;
+    return { ...r, v: res.v, pass, info: res.info };
+  });
+  const active = out.filter(r => !r.na);
+  const filled = active.filter(r => r.pass !== null);
+  let status = 'empty';
+  if (filled.some(r => r.pass === false)) status = 'fail';
+  else if (active.length && filled.length === active.length) status = 'ok';
+  else if (!active.length) status = 'na';
+  else if (filled.length) status = 'partial';
+  const metric = filled.length ? filled.reduce((a, r) => Math.abs(r.v) > Math.abs(a) ? r.v : a, 0) : null;
+  return { rows: out, status, metric };
+}
+
+const STATUS_TXT = { ok: 'Aprovado', fail: 'Reprovado', partial: 'Incompleto', empty: 'Pendente', na: 'N/A' };
+
+/* Linhas achatadas para a aba "Resultados" (fonte para BI / Looker Studio) */
+function flattenItem(session, item, machine, data) {
+  const ev = evaluateItem(item, machine, data);
+  const base = [session.id, session.date, session.machine, FREQ[session.freq], session.physicist, item.id, item.g, item.n];
+  if (!ev.rows.length) return [[...base, '(item)', '', '', '', STATUS_TXT[ev.status], '']];
+  return ev.rows.map(r => [...base, r.key,
+    r.v === null || r.v === undefined ? '' : +(+r.v).toFixed(4),
+    item.m.k === 'check' ? '' : unitOf(item),
+    r.tol ?? '',
+    r.na ? 'N/A' : item.m.k === 'check' ? (r.check || 'Pendente') : (r.pass === null ? 'Pendente' : r.pass ? 'Aprovado' : 'Reprovado'),
+    JSON.stringify(item.m.k === 'check' ? {} : (data.rows || {})[r.key] || {})]);
+}
+
+/* =====================================================================
+   CAMADA DE DADOS
+   - Dentro do Google Apps Script: chama o backend (Code.gs) -> Planilha Google
+   - Fora (HTML local): usa o armazenamento do navegador
+   ===================================================================== */
+const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+
+const DEFAULT_CFG = {
+  inst: 'Serviço de Radioterapia',
+  machines: [{ name: 'Linac 1', model: '', cls: 1, photons: ['6X', '10X', '6FFF', '10FFF'], electrons: ['6 MeV', '9 MeV', '12 MeV', '15 MeV', '18 MeV'] }],
+  physicists: [],
+  ap: {}
+};
+
+const gas = name => (...args) => new Promise((res, rej) =>
+  google.script.run.withSuccessHandler(res).withFailureHandler(rej)[name](...args));
+
+const MEM = {};
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? (MEM[k] ?? d) : JSON.parse(v); } catch (e) { return MEM[k] ?? d; } },
+  set(k, v) { MEM[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* memória */ } },
+  del(k) { delete MEM[k]; try { localStorage.removeItem(k); } catch (e) { } }
+};
+
+const LocalAPI = {
+  async getConfig() { return LS.get('qa_cfg', null); },
+  async saveConfig(c) { LS.set('qa_cfg', c); return true; },
+  async listSessions() { return LS.get('qa_sessions', []); },
+  async upsertSession(h) {
+    const all = LS.get('qa_sessions', []); const i = all.findIndex(s => s.id === h.id);
+    if (i >= 0) all[i] = { ...all[i], ...h }; else all.push(h);
+    LS.set('qa_sessions', all); return h;
+  },
+  async getSession(id) {
+    const h = LS.get('qa_sessions', []).find(s => s.id === id);
+    if (!h) return null;
+    const items = {};
+    (LS.get('qa_idx_' + id, [])).forEach(it => items[it] = LS.get('qa_item_' + id + '_' + it, {}));
+    return { header: h, items };
+  },
+  async saveItem(sid, itemId, data, flat) {
+    LS.set('qa_item_' + sid + '_' + itemId, data);
+    const idx = LS.get('qa_idx_' + sid, []); if (!idx.includes(itemId)) { idx.push(itemId); LS.set('qa_idx_' + sid, idx); }
+    const res = LS.get('qa_flat', []).filter(r => !(r[0] === sid && r[5] === itemId));
+    LS.set('qa_flat', res.concat(flat)); return true;
+  },
+  async getItemHistory(machine, itemId) {
+    return LS.get('qa_sessions', []).filter(s => s.machine === machine)
+      .map(s => ({ sid: s.id, date: s.date, freq: s.freq, data: LS.get('qa_item_' + s.id + '_' + itemId, null) }))
+      .filter(x => x.data).sort((a, b) => a.date < b.date ? -1 : 1);
+  },
+  async deleteSession(id) {
+    (LS.get('qa_idx_' + id, [])).forEach(it => LS.del('qa_item_' + id + '_' + it));
+    LS.del('qa_idx_' + id);
+    LS.set('qa_sessions', LS.get('qa_sessions', []).filter(s => s.id !== id));
+    LS.set('qa_flat', LS.get('qa_flat', []).filter(r => r[0] !== id)); return true;
+  },
+  async savePdf() { return null; },
+  async exportAll() {
+    const out = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('qa_')) out[k] = JSON.parse(localStorage.getItem(k)); } } catch (e) { Object.assign(out, MEM); }
+    return out;
+  },
+  async importAll(obj) { Object.entries(obj).forEach(([k, v]) => { if (k.startsWith('qa_')) LS.set(k, v); }); return true; }
+};
+
+const API = IS_GAS ? {
+  getConfig: gas('getConfig'), saveConfig: gas('saveConfig'), listSessions: gas('listSessions'),
+  upsertSession: gas('upsertSession'), getSession: gas('getSession'), saveItem: gas('saveItem'),
+  getItemHistory: gas('getItemHistory'), deleteSession: gas('deleteSession'), savePdf: gas('savePdf'),
+  exportAll: null, importAll: null
+} : LocalAPI;
+
+/* =====================================================================
+   INTERFACE
+   ===================================================================== */
+const S = { cfg: null, view: 'home', sess: null, items: {}, item: null, data: null, hist: [], dirty: false };
+const $ = q => document.querySelector(q);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const brDate = d => d ? d.split('-').reverse().join('/') : '';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const machineOf = name => S.cfg.machines.find(m => m.name === name) || S.cfg.machines[0];
+const isAp = it => (S.cfg.ap[it.id] ?? (it.req ? true : it.ap));
+const itemsFor = (freq, machine) => CATALOG.filter(it => it.f === freq && isAp(it) && machineHas(machine, it) && !(it.srsOnly && machine.cls !== 2));
+const pill = st => `<span class="pill ${st}">${STATUS_TXT[st]}</span>`;
+
+function toast(msg, err) {
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+function ask(msg, okTxt) {
+  return new Promise(res => {
+    const w = document.createElement('div'); w.className = 'modal';
+    w.innerHTML = `<div class="box"><p>${esc(msg)}</p><div class="row"><button class="pri" data-y>${esc(okTxt || 'Confirmar')}</button><button data-n>Cancelar</button></div></div>`;
+    document.body.appendChild(w);
+    w.querySelector('[data-y]').onclick = () => { w.remove(); res(true); };
+    w.querySelector('[data-n]').onclick = () => { w.remove(); res(false); };
+    w.querySelector('[data-y]').focus();
+  });
+}
+function busy(on) { $('#busy').style.display = on ? 'flex' : 'none'; }
+async function call(p, msg) {
+  busy(true);
+  try { return await p; } catch (e) { toast((msg || 'Erro') + ': ' + (e.message || e), true); throw e; } finally { busy(false); }
+}
+
+
+/* ------------------- físicos: vários nomes em "chips" ------------------- */
+const splitFis = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
+const fisChips = s => splitFis(s).map(n => `<span class="chip sm">${esc(n)}</span>`).join(' ');
+function chipInput(box, initial) {
+  const names = [...initial]; let drawing = false;
+  const add = t => String(t || '').split(/[;,]/).map(x => x.trim()).filter(Boolean)
+    .forEach(x => { if (!names.some(n => n.toLowerCase() === x.toLowerCase())) names.push(x); });
+  const draw = focus => {
+    drawing = true;
+    box.innerHTML = names.map((n, i) => `<span class="chip">${esc(n)}<button type="button" data-x="${i}" title="Remover">×</button></span>`).join('') +
+      `<input list="fisList" autocomplete="off" placeholder="${names.length ? 'Adicionar outro…' : 'Digite o nome e tecle Enter'}">`;
+    drawing = false;
+    const inp = box.querySelector('input');
+    inp.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (inp.value.trim()) { add(inp.value); draw(true); } }
+      else if (e.key === 'Backspace' && !inp.value && names.length) { names.pop(); draw(true); }
+    };
+    inp.oninput = e => {
+      const v = inp.value;
+      if (/[;,]/.test(v) || ((!e.inputType || e.inputType === 'insertReplacementText') && S.cfg.physicists.includes(v.trim()))) { add(v); draw(true); }
+    };
+    inp.onblur = () => { if (drawing) return; setTimeout(() => { if (inp.isConnected && inp.value.trim() && document.activeElement !== inp) { add(inp.value); draw(false); } }, 250); };
+    box.querySelectorAll('[data-x]').forEach(b => b.onmousedown = e => { e.preventDefault(); names.splice(+b.dataset.x, 1); draw(true); });
+    if (focus) inp.focus();
+  };
+  box.onclick = e => { if (e.target === box) box.querySelector('input').focus(); };
+  draw(false);
+  return () => { const inp = box.querySelector('input'); if (inp && inp.value.trim()) { add(inp.value); draw(false); } return [...names]; };
+}
+
+/* ---------------------------- navegação ---------------------------- */
+async function nav(v) {
+  if (S.dirty && !(await ask('Há alterações não salvas neste item. Sair mesmo assim?', 'Sair sem salvar'))) return;
+  S.dirty = false; S.view = v; render();
+}
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view || ((S.view === 'item' || S.view === 'info') && b.dataset.v === 'session')));
+  $('#inst').textContent = S.cfg.inst;
+  const fn = { home: vHome, session: vSession, item: vItem, info: vInfo, hist: vHist, trend: vTrend, cfg: vCfg }[S.view];
+  fn(); window.scrollTo(0, 0);
+}
+
+/* ------------------------------ início ----------------------------- */
+async function vHome() {
+  const sessions = await call(API.listSessions());
+  const drafts = sessions.filter(s => s.status !== 'finalizada').sort((a, b) => a.date < b.date ? 1 : -1);
+  const due = { D: 1, S: 7, M: 31, A: 366 };
+  const dueRows = S.cfg.machines.map(m => {
+    const cells = Object.keys(FREQ).map(f => {
+      const last = sessions.filter(s => s.machine === m.name && s.freq === f && s.status === 'finalizada').sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      if (!last) return `<td><span class="pill empty">nunca</span></td>`;
+      const days = Math.floor((new Date(today()) - new Date(last.date)) / 864e5);
+      const st = days > due[f] ? 'fail' : (last.fail ? 'partial' : 'ok');
+      return `<td><span class="pill ${st}">${brDate(last.date)}</span><small> há ${days} d</small></td>`;
+    }).join('');
+    return `<tr><th>${esc(m.name)} <small>${CLASSES[m.cls]}</small></th>${cells}</tr>`;
+  }).join('');
+  $('#main').innerHTML = `
+  <section class="card">
+    <h2>Nova sessão de QA</h2>
+    <div class="form4">
+      <label>Máquina<select id="nMac">${S.cfg.machines.map(m => `<option>${esc(m.name)}</option>`).join('')}</select></label>
+      <label>Frequência<select id="nFreq">${Object.entries(FREQ).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label>Data<input type="date" id="nDate" value="${today()}"></label>
+      <div class="fisw"><span class="lbl">Físico(s) responsável(is)</span><div class="chips" id="nFis"></div><datalist id="fisList">${S.cfg.physicists.map(p => `<option>${esc(p)}</option>`).join('')}</datalist><small class="muted">Enter, vírgula ou ponto e vírgula separam os nomes.</small></div>
+    </div>
+    <button class="pri" id="nGo">Iniciar sessão</button>
+  </section>
+  <section class="card"><h2>Último QA concluído por máquina</h2>
+    <table class="tbl"><tr><th></th>${Object.values(FREQ).map(f => `<th>${f}</th>`).join('')}</tr>${dueRows}</table>
+    <p class="muted">Vermelho = vencido. Amarelo = última sessão teve reprovação.</p></section>
+  <section class="card"><h2>Sessões em andamento</h2>
+    ${drafts.length ? `<table class="tbl">${drafts.map(s => `<tr><td>${brDate(s.date)}</td><td>${esc(s.machine)}</td><td>${FREQ[s.freq]}</td><td>${fisChips(s.physicist)}</td>
+      <td>${s.done || 0}/${s.total || 0}</td><td><button data-open="${s.id}">Continuar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma.</p>'}
+  </section>`;
+  const last = LS.get('qa_lastfis', []);
+  const getFis = chipInput($('#nFis'), Array.isArray(last) ? last : splitFis(last));
+  $('#nGo').onclick = async () => {
+    const list = getFis(); if (!list.length) return toast('Informe ao menos um físico responsável', true);
+    LS.set('qa_lastfis', list); const fis = list.join('; ');
+    const h = { id: uid(), date: $('#nDate').value, machine: $('#nMac').value, freq: $('#nFreq').value, physicist: fis, status: 'rascunho', ok: 0, fail: 0, done: 0, total: itemsFor($('#nFreq').value, machineOf($('#nMac').value)).length, report: '' };
+    await call(API.upsertSession(h), 'Falha ao criar sessão');
+    openSession(h.id);
+  };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSession(b.dataset.open));
+}
+
+async function openSession(id) {
+  const s = await call(API.getSession(id), 'Falha ao abrir sessão');
+  S.sess = s.header; S.items = s.items || {}; S.view = 'session'; render();
+}
+
+/* ------------------------------ sessão ----------------------------- */
+function sessionSummary() {
+  const mac = machineOf(S.sess.machine), list = itemsFor(S.sess.freq, mac);
+  const ev = list.map(it => evaluateItem(it, mac, S.items[it.id]).status);
+  return { list, ev, ok: ev.filter(x => x === 'ok').length, fail: ev.filter(x => x === 'fail').length, done: ev.filter(x => ['ok', 'fail', 'na'].includes(x)).length, total: list.length };
+}
+function vSession() {
+  if (!S.sess) return nav('home');
+  const mac = machineOf(S.sess.machine), sm = sessionSummary();
+  const groups = [...new Set(sm.list.map(i => i.g))];
+  const fin = S.sess.status === 'finalizada';
+  $('#main').innerHTML = `
+  <section class="card head">
+    <div><h2>${FREQ[S.sess.freq]} · ${esc(S.sess.machine)} <small>${CLASSES[mac.cls]}</small></h2>
+    <p class="muted">${brDate(S.sess.date)} · ${fisChips(S.sess.physicist)} · ${fin ? '<b>Finalizada</b>' : 'Rascunho'}</p></div>
+    <div class="prog"><div style="width:${sm.total ? 100 * sm.done / sm.total : 0}%"></div></div>
+    <p>${sm.done}/${sm.total} concluídos · <span class="ok-t">${sm.ok} aprovados</span> · <span class="fail-t">${sm.fail} reprovados</span></p>
+    <div class="row">
+      ${fin ? `<button id="reopen">Reabrir para edição</button>` : `<button class="pri" id="finish">Finalizar sessão</button>`}
+      <button id="rep">Gerar relatório</button>
+      ${S.sess.report ? `<a class="btn" target="_blank" href="${esc(S.sess.report)}">Abrir PDF no Drive</a>` : ''}
+    </div>
+  </section>
+  ${groups.map(g => `<section class="card"><h3>${esc(g)}</h3><div class="items">
+    ${sm.list.filter(i => i.g === g).map(it => {
+      const e = evaluateItem(it, mac, S.items[it.id]);
+      return `<button class="item ${e.status}" data-it="${it.id}">
+        <span class="iid">${it.id}</span><span class="nm">${esc(it.n)}</span>
+        <span class="lim">${esc(it.lim)}</span>
+        <span class="st">${pill(e.status)}${e.metric !== null ? ` <b>${fmt(e.metric)} ${unitOf(it)}</b>` : ''}</span></button>`;
+    }).join('')}</div></section>`).join('')}`;
+  document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
+  const fb = $('#finish'); if (fb) fb.onclick = async () => {
+    if (sm.done < sm.total && !(await ask(`${sm.total - sm.done} item(ns) ainda pendente(s). Finalizar mesmo assim?`, 'Finalizar'))) return;
+    Object.assign(S.sess, { status: 'finalizada', ok: sm.ok, fail: sm.fail, done: sm.done, total: sm.total });
+    await call(API.upsertSession(S.sess)); toast('Sessão finalizada'); render();
+  };
+  const ro = $('#reopen'); if (ro) ro.onclick = async () => { S.sess.status = 'rascunho'; await call(API.upsertSession(S.sess)); render(); };
+  $('#rep').onclick = () => makeReport();
+}
+
+
+/* -------------------- links de referência e testes citados -------------------- */
+const REF_URL = { 'TG-198': 'https://aapm.onlinelibrary.wiley.com/doi/epdf/10.1002/mp.14992', 'PG 8.b': 'https://aapm.onlinelibrary.wiley.com/doi/epdf/10.1002/acm2.14160' };
+const linkRefs = html => html.replace(/TG-198|PG 8\.b/g, m => `<a class="reflink" href="${REF_URL[m]}" target="_blank" rel="noopener">${m}</a>`);
+/* texto do catálogo -> HTML seguro com links das guidelines e testes citados [[ID|rótulo]] */
+const richText = t => linkRefs(esc(t)).replace(/\[\[([A-Z]-[A-Z]{3,4}-\d{2})\|([^\]]+)\]\]/g, (_, id, lb) => `<button type="button" class="xref" data-ref="${id}">${lb}</button>`);
+function itemInfoHtml(it) {
+  return `<div class="meta"><span><b>Action limit:</b> ${richText(it.lim)}</span><span><b>Referências:</b> ${it.refs.map(richText).join(' · ')}</span>
+    ${it.hsl ? `<span><b>Feito no Serviço:</b> ${esc(it.hsl)}</span>` : ''}</div>
+    ${(PROC[it.id] || []).length ? `<div class="proc"><div class="ph">Como realizar</div>${PROC[it.id].map(([r, t]) => `<p><span class="pref">${linkRefs(esc(r))}</span> ${richText(t)}</p>`).join('')}</div>` : ''}
+    ${it.m.hint ? `<p class="hint">${richText(it.m.hint)}</p>` : ''}${it.obs ? `<p class="hint">Obs.: ${richText(it.obs)}</p>` : ''}`;
+}
+/* janela flutuante ao passar o mouse (ou tocar) num teste citado */
+let popT = null;
+function bindXrefs() {
+  document.querySelectorAll('.xref').forEach(b => {
+    const show = () => {
+      clearTimeout(popT); document.querySelectorAll('.xpop').forEach(x => x.remove());
+      const it = CATALOG.find(i => i.id === b.dataset.ref); if (!it) return;
+      const inSess = S.sess && S.sess.status !== undefined && sessionSummary().list.some(i => i.id === it.id);
+      const pop = document.createElement('div'); pop.className = 'xpop';
+      pop.innerHTML = `<div><span class="iid">${it.id}</span> <b>${esc(it.n)}</b></div><div class="muted">${FREQ[it.f]} · ${esc(it.lim)}</div>
+        <button class="pri" type="button">${inSess ? 'Ir para o teste' : 'Ver página do teste'}</button>`;
+      document.body.appendChild(pop);
+      const r = b.getBoundingClientRect();
+      pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
+      pop.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+      pop.onmouseenter = () => clearTimeout(popT); pop.onmouseleave = hide;
+      pop.querySelector('button').onclick = () => { pop.remove(); goTest(it.id, inSess); };
+    };
+    const hide = () => { clearTimeout(popT); popT = setTimeout(() => document.querySelectorAll('.xpop').forEach(x => x.remove()), 250); };
+    b.onmouseenter = show; b.onfocus = show; b.onmouseleave = hide; b.onclick = e => { e.preventDefault(); show(); };
+  });
+}
+document.addEventListener('click', e => { if (!e.target.closest('.xpop,.xref')) document.querySelectorAll('.xpop').forEach(x => x.remove()); });
+async function goTest(id, inSess) {
+  if (inSess) {
+    if (S.dirty && !(await ask('Há alterações não salvas neste item. Sair mesmo assim?', 'Sair sem salvar'))) return;
+    S.dirty = false; return openItem(id);
+  }
+  S.infoFrom = S.view; S.infoId = id; S.view = 'info'; render();
+}
+async function vInfo() {
+  const it = CATALOG.find(i => i.id === S.infoId);
+  const mac = S.sess ? machineOf(S.sess.machine) : S.cfg.machines[0];
+  const back = S.infoFrom === 'item' && S.item ? `← Voltar para ${S.item.id}` : '← Voltar';
+  $('#main').innerHTML = `<section class="card head"><button class="link" id="iback">${back}</button>
+    <h2><span class="iid">${it.id}</span> ${esc(it.n)} <small>· ${FREQ[it.f]}</small></h2>${itemInfoHtml(it)}
+    <p class="muted">Este teste pertence ao QA ${FREQ[it.f].toLowerCase()}. Para preenchê-lo, inicie ou abra uma sessão ${FREQ[it.f].toLowerCase()}.</p></section>
+    <section class="card"><h3>Histórico deste item — ${esc(mac.name)}</h3><div id="hist"><p class="muted">Carregando…</p></div></section>`;
+  $('#iback').onclick = () => { S.view = S.infoFrom || 'home'; render(); };
+  bindXrefs();
+  const hist = await API.getItemHistory(mac.name, it.id);
+  $('#hist').innerHTML = histBlock(it, mac, hist);
+}
+
+/* ------------------------------- item ------------------------------ */
+async function openItem(id) {
+  S.item = CATALOG.find(i => i.id === id);
+  S.data = JSON.parse(JSON.stringify(S.items[id] || {}));
+  const all = await call(API.getItemHistory(S.sess.machine, id));
+  S.hist = all.filter(h => h.sid !== S.sess.id);
+  // pré-preenche baselines/referências com o último registro desta máquina
+  if (!S.items[id] && S.item.m.k === 'grid') {
+    const last = S.hist[S.hist.length - 1];
+    const refs = fieldsOf(S.item).filter(f => f.ref);
+    S.data.rows = {};
+    expandRows(S.item, machineOf(S.sess.machine)).forEach(r => {
+      const o = {};
+      refs.forEach(f => {
+        const pv = last && last.data.rows && last.data.rows[r.key] ? last.data.rows[r.key][f.k] : undefined;
+        if (pv !== undefined && pv !== '') o[f.k] = pv; else if (r.def && r.def[f.k] !== undefined) o[f.k] = r.def[f.k]; else if (f.def !== undefined) o[f.k] = f.def;
+      });
+      if (Object.keys(o).length) S.data.rows[r.key] = o;
+    });
+    if (last && last.data.equip) S.data.equip = last.data.equip;
+  }
+  S.dirty = false; S.view = 'item'; render();
+}
+
+function vItem() {
+  const it = S.item, mac = machineOf(S.sess.machine), d = S.data, ro = S.sess.status === 'finalizada';
+  const sm = sessionSummary(), idx = sm.list.findIndex(x => x.id === it.id);
+  let body = '';
+  if (it.m.k === 'check') {
+    const list = it.m.items || ['Funcionamento'];
+    d.checks = d.checks || {};
+    body = `<table class="tbl chk">${list.map(l => `<tr><td>${esc(l)}</td><td class="tri" data-ck="${esc(l)}">
+      ${['OK', 'Falha', 'N/A'].map(o => `<button class="${d.checks[l] === o ? 'sel ' + (o === 'OK' ? 'ok' : o === 'Falha' ? 'fail' : 'na') : ''}" data-o="${o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}
+      </td></tr>`).join('')}</table>`;
+  } else {
+    const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
+    const rows = expandRows(it, mac); d.rows = d.rows || {}; d.shared = d.shared || {};
+    let lastG = null;
+    body = `${shared.length ? `<div class="form4">${shared.map(f => {
+      if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
+      return `<label>${esc(f.l)}${f.units ? '' : ''}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
+    <div class="scroll"><table class="tbl grid">
+      <thead><tr><th>${typeof it.m.rows === 'object' && it.m.rows.by ? '' : 'Linha'}</th>${rowF.map(f => `<th>${esc(f.l)}${f.ref ? ' <small title="Pré-preenchido com o último registro">↺</small>' : ''}</th>`).join('')}
+      <th>Resultado</th><th>Tol.</th><th></th><th>N/A</th></tr></thead><tbody>
+      ${rows.map(r => {
+        const v = d.rows[r.key] || {};
+        const gh = r.group && r.group !== lastG ? (lastG = r.group, `<tr class="grp"><td colspan="${rowF.length + 5}">${esc(r.group)}</td></tr>`) : '';
+        return gh + `<tr data-rk="${esc(r.key)}" class="${v.na ? 'na' : ''}"><th>${esc(r.label)}</th>
+          ${rowF.map(f => `<td><input ${f.text ? '' : 'inputmode="decimal"'} data-f="${f.k}" value="${esc(v[f.k])}" ${ro ? 'disabled' : ''} class="${f.ref ? 'ref' : ''}"></td>`).join('')}
+          <td class="res"></td><td class="tol">${r.tol === null || r.tol === undefined ? (it.m.calc === 'psqa' ? '' : 'NA') : '±' + fmt(r.tol, r.tol % 1 ? 1 : 0) + ' ' + unitOf(it)}</td><td class="pf"></td>
+          <td><input type="checkbox" data-na ${v.na ? 'checked' : ''} ${ro ? 'disabled' : ''}></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
+  $('#main').innerHTML = `
+  <section class="card head">
+    <button class="link" id="back">← ${FREQ[S.sess.freq]} · ${esc(S.sess.machine)}</button>
+    <h2>${esc(it.n)} <span class="iid">${it.id}</span><span class="pos ${(() => { const st = S.items[it.id] ? evaluateItem(it, mac, S.items[it.id]).status : 'empty'; return st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : ''; })()}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
+    ${itemInfoHtml(it)}
+    <div id="sum"></div>
+  </section>
+  <section class="card">
+    <label class="inl"><input type="checkbox" id="itNA" ${d.na ? 'checked' : ''} ${ro ? 'disabled' : ''}> Item não realizado / não aplicável nesta sessão</label>
+    ${body}
+  </section>
+  <section class="card">
+    <div class="form2">
+      ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input id="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
+      <label>Link da evidência (arquivo/pasta no Drive)<input id="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
+    </div>
+    <label>Observações<textarea id="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
+    <label id="actW">Ação tomada (obrigatória se reprovado)<textarea id="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
+    <div class="row">
+      ${ro ? '<span class="muted">Sessão finalizada — reabra para editar.</span>' : `<button class="pri" id="save">Salvar</button>${idx >= sm.list.length - 1 ? '<button id="saveBack">Salvar e voltar ao resumo da sessão</button>' : '<button id="saveNext">Salvar e próximo →</button>'}`}
+      ${S.hist.length && it.m.k === 'grid' && !ro ? `<button id="copyLast">Copiar valores da última sessão</button>` : ''}
+    </div>
+  </section>
+  <section class="card"><h3>Histórico deste item — ${esc(S.sess.machine)}</h3><div id="hist"></div></section>`;
+
+  const upd = () => {
+    const ev = evaluateItem(it, mac, d);
+    $('#sum').innerHTML = `${pill(ev.status)}${ev.metric !== null ? ` <span>Maior desvio: <b>${fmt(ev.metric)} ${unitOf(it)}</b></span>` : ''}`;
+    $('#actW').style.display = ev.status === 'fail' || d.act ? '' : 'none';
+    if (it.m.k === 'grid') ev.rows.forEach(r => {
+      const tr = document.querySelector(`tr[data-rk="${CSS.escape(r.key)}"]`); if (!tr) return;
+      tr.querySelector('.res').innerHTML = r.na ? '—' : r.v === null || r.v === undefined ? `<small>${esc(r.info || '')}</small>` : `<b>${fmt(r.v)}</b> ${unitOf(it)}${r.info ? `<br><small>${esc(r.info)}</small>` : ''}`;
+      tr.querySelector('.pf').innerHTML = r.pass === true ? '<span class="dot ok">✓</span>' : r.pass === false ? '<span class="dot fail">✗</span>' : '';
+      tr.classList.toggle('bad', r.pass === false);
+    });
+  };
+  const mark = () => { S.dirty = true; upd(); };
+  document.querySelectorAll('input[data-f]').forEach(inp => {
+    inp.oninput = () => { const k = inp.closest('tr').dataset.rk; (d.rows[k] = d.rows[k] || {})[inp.dataset.f] = inp.value.replace(',', '.'); mark(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('input[data-f]:not([disabled])')]; const n = all[all.indexOf(inp) + 1]; if (n) n.focus(); } };
+  });
+  document.querySelectorAll('select[data-unit]').forEach(sel => sel.onchange = () => {
+    const k = sel.dataset.unit, from = d.shared[k + '_u'] || 'kPa', to = sel.value, inp = document.querySelector(`input[data-sh="${k}"]`);
+    if (num(d.shared[k]) !== null) { d.shared[k] = String(+(d.shared[k] * P_UNITS[from] / P_UNITS[to]).toFixed(P_DEC[to])); inp.value = d.shared[k]; }
+    d.shared[k + '_u'] = to; LS.set('qa_punit', to); mark();
+  });
+  document.querySelectorAll('input[data-sh]').forEach(inp => inp.oninput = () => { d.shared[inp.dataset.sh] = inp.value.replace(',', '.'); mark(); });
+  document.querySelectorAll('input[data-na]').forEach(cb => cb.onchange = () => { const tr = cb.closest('tr'), k = tr.dataset.rk; (d.rows[k] = d.rows[k] || {}).na = cb.checked; tr.classList.toggle('na', cb.checked); mark(); });
+  document.querySelectorAll('[data-ck]').forEach(td => td.querySelectorAll('button').forEach(b => b.onclick = () => {
+    d.checks[td.dataset.ck] = d.checks[td.dataset.ck] === b.dataset.o ? '' : b.dataset.o; S.dirty = true; vItemKeep();
+  }));
+  $('#itNA').onchange = e => { d.na = e.target.checked; mark(); };
+  ['equip', 'link', 'obs', 'act'].forEach(k => { const el = $('#' + k); if (el) el.oninput = () => { d[k] = el.value; S.dirty = true; }; });
+  $('#back').onclick = () => nav('session');
+  const save = async next => {
+    const ev = evaluateItem(it, mac, d);
+    if (ev.status === 'fail' && !(d.act || '').trim()) { toast('Descreva a ação tomada para o item reprovado', true); $('#act').focus(); return; }
+    d.savedAt = new Date().toISOString();
+    await call(API.saveItem(S.sess.id, it.id, d, flattenItem(S.sess, it, mac, d)), 'Falha ao salvar');
+    S.items[it.id] = JSON.parse(JSON.stringify(d)); S.dirty = false;
+    const sm2 = sessionSummary(); Object.assign(S.sess, { ok: sm2.ok, fail: sm2.fail, done: sm2.done, total: sm2.total });
+    await call(API.upsertSession(S.sess));
+    toast('Salvo');
+    if (next === 'back') { S.view = 'session'; render(); } else if (next) openItem(sm2.list[idx + 1].id); else render();
+  };
+  const sb = $('#save'); if (sb) sb.onclick = () => save(false);
+  const sn = $('#saveNext'); if (sn) sn.onclick = () => save(true);
+  const sbk = $('#saveBack'); if (sbk) sbk.onclick = () => save('back');
+  const cl = $('#copyLast'); if (cl) cl.onclick = () => {
+    const last = S.hist[S.hist.length - 1]; if (!last) return;
+    S.data = { ...JSON.parse(JSON.stringify(last.data)), obs: '', act: '', link: '' }; S.dirty = true; vItemKeep();
+  };
+  upd(); bindXrefs();
+  $('#hist').innerHTML = histBlock(it, mac, [...S.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }]);
+}
+function vItemKeep() { const y = window.scrollY; vItem(); window.scrollTo(0, y); }
+
+/* ------------------------ gráficos de tendência ------------------------ */
+const PAL = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#475569', '#ea580c'];
+function lineChart(series, tol, unit) {
+  const W = 760, H = 260, L = 46, R = 12, T = 12, B = 36;
+  const xs = [...new Set(series.flatMap(s => s.pts.map(p => p.x)))].sort();
+  if (!xs.length) return '<p class="muted">Sem dados ainda.</p>';
+  let ys = series.flatMap(s => s.pts.map(p => p.y)); if (tol) ys = ys.concat([tol * 1.2, -tol * 1.2]);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const X = x => L + (xs.length === 1 ? (W - L - R) / 2 : xs.indexOf(x) * (W - L - R) / (xs.length - 1));
+  const Y = y => T + (y1 - y) * (H - T - B) / (y1 - y0);
+  const ticks = 5, tv = [...Array(ticks + 1)].map((_, i) => y0 + i * (y1 - y0) / ticks);
+  let g = tv.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, 1)}</text>`).join('');
+  if (tol) g += `<rect x="${L}" width="${W - L - R}" y="${Y(tol)}" height="${Y(-tol) - Y(tol)}" class="band"/><line x1="${L}" x2="${W - R}" y1="${Y(tol)}" y2="${Y(tol)}" class="tl"/><line x1="${L}" x2="${W - R}" y1="${Y(-tol)}" y2="${Y(-tol)}" class="tl"/>`;
+  const step = Math.ceil(xs.length / 8);
+  g += xs.map((x, i) => i % step ? '' : `<text x="${X(x)}" y="${H - 14}" text-anchor="middle">${brDate(x).slice(0, 5)}/${x.slice(2, 4)}</text>`).join('');
+  g += series.map((s, i) => `<polyline fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="2" points="${s.pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}"/>` +
+    s.pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${PAL[i % PAL.length]}"><title>${esc(s.name)} · ${brDate(p.x)}: ${fmt(p.y)} ${unit}</title></circle>`).join('')).join('');
+  const leg = series.map((s, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(s.name)}</span>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart">${g}</svg><div class="legend">${leg}</div>`;
+}
+function histSeries(it, mac, hist) {
+  const map = {};
+  hist.forEach(h => {
+    const ev = evaluateItem(it, mac, h.data);
+    ev.rows.forEach(r => { if (r.v !== null && r.v !== undefined && !r.na) (map[r.key] = map[r.key] || []).push({ x: h.date, y: r.v }); });
+  });
+  return Object.entries(map).map(([name, pts]) => ({ name, pts }));
+}
+function histBlock(it, mac, hist) {
+  if (it.m.k === 'check') {
+    return hist.length ? `<table class="tbl">${hist.slice(-15).reverse().map(h => `<tr><td>${brDate(h.date)}${h.cur ? ' (atual)' : ''}</td><td>${pill(evaluateItem(it, mac, h.data).status)}</td><td>${esc(h.data.obs || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem registros.</p>';
+  }
+  const series = histSeries(it, mac, hist);
+  const tols = expandRows(it, mac).map(r => r.tol).filter(t => t !== null && t !== undefined);
+  const tol = it.m.calc === 'psqa' ? null : (tols.length && tols.every(t => t === tols[0]) ? tols[0] : null);
+  return lineChart(series, tol, unitOf(it));
+}
+
+/* ----------------------------- histórico ----------------------------- */
+async function vHist() {
+  const all = (await call(API.listSessions())).sort((a, b) => a.date < b.date ? 1 : -1);
+  const fm = LS.get('qa_hf', { m: '', f: '' });
+  const list = all.filter(s => (!fm.m || s.machine === fm.m) && (!fm.f || s.freq === fm.f));
+  $('#main').innerHTML = `<section class="card"><h2>Histórico de sessões</h2>
+    <div class="form4"><label>Máquina<select id="hm"><option value="">Todas</option>${S.cfg.machines.map(m => `<option ${fm.m === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <label>Frequência<select id="hf"><option value="">Todas</option>${Object.entries(FREQ).map(([k, v]) => `<option value="${k}" ${fm.f === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="scroll"><table class="tbl"><tr><th>Data</th><th>Máquina</th><th>Freq.</th><th>Físico</th><th>Status</th><th>Itens</th><th>Aprov.</th><th>Reprov.</th><th></th></tr>
+    ${list.map(s => `<tr><td>${brDate(s.date)}</td><td>${esc(s.machine)}</td><td>${FREQ[s.freq]}</td><td>${fisChips(s.physicist)}</td>
+      <td>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td><td>${s.done || 0}/${s.total || 0}</td><td class="ok-t">${s.ok || 0}</td><td class="fail-t">${s.fail || 0}</td>
+      <td class="row"><button data-open="${s.id}">Abrir</button>${s.report ? `<a class="btn" target="_blank" href="${esc(s.report)}">PDF</a>` : ''}<button class="danger" data-del="${s.id}">Excluir</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Nenhuma sessão.</td></tr>'}
+    </table></div></section>`;
+  $('#hm').onchange = $('#hf').onchange = () => { LS.set('qa_hf', { m: $('#hm').value, f: $('#hf').value }); vHist(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSession(b.dataset.open));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!(await ask('Excluir definitivamente esta sessão e todos os seus resultados?', 'Excluir'))) return;
+    await call(API.deleteSession(b.dataset.del)); toast('Sessão excluída'); vHist();
+  });
+}
+
+/* ----------------------------- tendências ----------------------------- */
+async function vTrend() {
+  const st = LS.get('qa_tr', { m: S.cfg.machines[0].name, it: 'M-DOS-01' });
+  const mac = machineOf(st.m), it = CATALOG.find(i => i.id === st.it) || CATALOG[0];
+  const hist = await call(API.getItemHistory(mac.name, it.id));
+  const opts = Object.entries(FREQ).map(([f, fn]) => `<optgroup label="${fn}">${CATALOG.filter(i => i.f === f && i.m.k === 'grid').map(i => `<option value="${i.id}" ${i.id === it.id ? 'selected' : ''}>${i.id} — ${esc(i.n)}</option>`).join('')}</optgroup>`).join('');
+  const series = histSeries(it, mac, hist);
+  $('#main').innerHTML = `<section class="card"><h2>Tendências</h2>
+    <div class="form2"><label>Máquina<select id="tm">${S.cfg.machines.map(m => `<option ${m.name === mac.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <label>Teste<select id="ti">${opts}</select></label></div>
+    <p class="muted">Action limit: ${esc(it.lim)} · ${hist.length} registro(s)</p>
+    ${histBlock(it, mac, hist)}</section>
+    <section class="card"><h3>Valores</h3><div class="scroll"><table class="tbl"><tr><th>Linha</th>${hist.map(h => `<th>${brDate(h.date)}</th>`).join('')}</tr>
+    ${series.map(s => `<tr><th>${esc(s.name)}</th>${hist.map(h => { const p = s.pts.find(q => q.x === h.date); return `<td>${p ? fmt(p.y) : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></section>`;
+  $('#tm').onchange = $('#ti').onchange = () => { LS.set('qa_tr', { m: $('#tm').value, it: $('#ti').value }); vTrend(); };
+}
+
+/* ---------------------------- configurações ---------------------------- */
+function vCfg() {
+  const c = JSON.parse(JSON.stringify(S.cfg));
+  const macRow = (m, i) => `<tr data-mi="${i}"><td><input data-k="name" value="${esc(m.name)}"></td><td><input data-k="model" value="${esc(m.model)}"></td>
+    <td><select data-k="cls">${CLASSES.map((x, j) => `<option value="${j}" ${+m.cls === j ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+    <td><input data-k="photons" value="${esc(m.photons.join(', '))}"></td><td><input data-k="electrons" value="${esc(m.electrons.join(', '))}"></td>
+    <td class="caps">${CAPS.map(cp => `<label class="inl"><input type="checkbox" data-cap="${cp.k}" ${capsOf(m)[cp.k] ? 'checked' : ''}> ${cp.l}</label>`).join('')}</td>
+    <td><button class="danger" data-rm="${i}">✕</button></td></tr>`;
+  $('#main').innerHTML = `<section class="card"><h2>Configurações</h2>
+    <label>Instituição / serviço<input id="cInst" value="${esc(c.inst)}"></label>
+    <label>Físicos (um por linha)<textarea id="cFis" rows="3">${esc(c.physicists.join('\n'))}</textarea></label></section>
+    <section class="card"><h3>Máquinas</h3><p class="muted">A classe define as tolerâncias escalonadas do TG-198: <b>nIMRT (3D)</b> = só campos estáticos/3D; <b>IMRT / VMAT</b> = IMRT ou VMAT sem SRS/SBRT; <b>SRS / SBRT</b> = trata estereotaxia. Energias separadas por vírgula. Os recursos desmarcados escondem os testes correspondentes nas sessões da máquina; os testes de elétrons somem se a lista de elétrons estiver vazia.</p>
+    <div class="scroll"><table class="tbl" id="macs"><tr><th>Nome</th><th>Modelo</th><th>Classe</th><th>Fótons</th><th>Elétrons</th><th>Recursos</th><th></th></tr>${c.machines.map(macRow).join('')}</table></div>
+    <button id="addM">+ Máquina</button></section>
+    <section class="card"><h3>Itens aplicáveis no serviço</h3><p class="muted">Desmarque o que não se aplica. Valor inicial veio da coluna "Aplicável?" da planilha.</p>
+    ${Object.entries(FREQ).map(([f, fn]) => `<details><summary>${fn} (${CATALOG.filter(i => i.f === f).length})</summary>
+      ${CATALOG.filter(i => i.f === f).map(i => `<label class="inl"><input type="checkbox" data-ap="${i.id}" ${(c.ap[i.id] ?? (i.req ? true : i.ap)) ? 'checked' : ''}> <span class="iid">${i.id}</span> ${esc(i.n)}${i.req ? ` <small class="muted">(depende do recurso: ${i.req.map(r => r === 'ele' ? 'elétrons' : CAPS.find(x => x.k === r).l).join(' ou ')})</small>` : ''}</label>`).join('')}</details>`).join('')}
+    </section>
+    <section class="card row"><button class="pri" id="cSave">Salvar configurações</button>
+    ${IS_GAS ? '' : '<button id="exp">Exportar backup (JSON)</button><label class="btn">Importar backup<input type="file" id="imp" accept=".json" hidden></label>'}</section>`;
+  $('#addM').onclick = () => { $('#macs').insertAdjacentHTML('beforeend', macRow({ name: 'Nova máquina', model: '', cls: 1, photons: ['6X'], electrons: [] }, Date.now())); };
+  $('#macs').onclick = e => { if (e.target.dataset.rm !== undefined) e.target.closest('tr').remove(); };
+  $('#macs').onchange = e => { if (e.target.dataset.k === 'cls') { const mod = e.target.closest('tr').querySelector('[data-cap="mod"]'); if (+e.target.value === 0) mod.checked = false; else mod.checked = true; } };
+  $('#cSave').onclick = async () => {
+    const machines = [...document.querySelectorAll('#macs tr[data-mi]')].map(tr => {
+      const g = k => tr.querySelector(`[data-k="${k}"]`).value;
+      const sp = v => v.split(',').map(x => x.trim()).filter(Boolean);
+      const caps = {}; tr.querySelectorAll('[data-cap]').forEach(cb => caps[cb.dataset.cap] = cb.checked);
+      return { name: g('name').trim(), model: g('model'), cls: +g('cls'), photons: sp(g('photons')), electrons: sp(g('electrons')), caps };
+    }).filter(m => m.name);
+    if (!machines.length) return toast('Cadastre ao menos uma máquina', true);
+    const ap = {}; document.querySelectorAll('[data-ap]').forEach(cb => { const it = CATALOG.find(i => i.id === cb.dataset.ap); if (cb.checked !== (it.req ? true : it.ap)) ap[it.id] = cb.checked; });
+    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap };
+    await call(API.saveConfig(S.cfg)); toast('Configurações salvas'); render();
+  };
+  const ex = $('#exp'); if (ex) ex.onclick = async () => {
+    const blob = new Blob([JSON.stringify(await API.exportAll(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `qa-tg198-backup-${today()}.json`; a.click();
+  };
+  const im = $('#imp'); if (im) im.onchange = async () => {
+    const f = im.files[0]; if (!f) return;
+    await API.importAll(JSON.parse(await f.text())); S.cfg = await API.getConfig() || S.cfg; toast('Backup importado'); render();
+  };
+}
+
+/* ------------------------------ relatório ------------------------------ */
+function reportHTML() {
+  const s = S.sess, mac = machineOf(s.machine), sm = sessionSummary();
+  const td = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt"';
+  const th = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt;background:#e8edf3;text-align:left"';
+  const tdc = c => `style="border:1px solid #999;padding:3px 5px;font-size:9pt;color:${c};font-weight:bold"`;
+  const col = st => ({ ok: '#0a7a3d', fail: '#b91c1c', partial: '#a16207', empty: '#555', na: '#555' }[st]);
+  let det = '';
+  sm.list.forEach(it => {
+    const d = S.items[it.id] || {}, ev = evaluateItem(it, mac, d);
+    det += `<h3 style="font-size:11pt;margin:14px 0 4px">${it.id} — ${esc(it.n)} <span style="color:${col(ev.status)}">[${STATUS_TXT[ev.status]}]</span></h3>
+      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}${d.equip ? ' · Equip.: ' + esc(d.equip) : ''}</div>`;
+    if (ev.rows.length && it.m.k === 'grid') {
+      const flds = fieldsOf(it);
+      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px"><tr><th ${th}>Linha</th>${flds.map(f => `<th ${th}>${esc(f.l)}${f.units ? ' (' + esc((d.shared || {})[f.k + '_u'] || 'kPa') + ')' : ''}</th>`).join('')}<th ${th}>Resultado</th><th ${th}>Tol.</th><th ${th}>Status</th></tr>
+        ${ev.rows.map(r => { const v = Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {}); return `<tr><td ${td}>${esc(r.key)}</td>${flds.map(f => `<td ${td}>${esc(v[f.k] ?? '')}</td>`).join('')}
+        <td ${td}>${r.v === null || r.v === undefined ? '' : fmt(r.v) + ' ' + unitOf(it)}</td><td ${td}>${r.tol ?? ''}</td>
+        <td ${tdc(r.na ? '#555' : r.pass === false ? '#b91c1c' : '#0a7a3d')}>${r.na ? 'N/A' : r.pass === null ? '' : r.pass ? 'OK' : 'FALHA'}</td></tr>`; }).join('')}</table>`;
+    } else if (ev.rows.length) {
+      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px">${ev.rows.map(r => `<tr><td ${td}>${esc(r.label)}</td><td ${td}>${esc(r.check || 'Pendente')}</td></tr>`).join('')}</table>`;
+    }
+    if (d.obs) det += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
+    if (d.act) det += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
+    if (d.link) det += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+  });
+  return `<html><head><meta charset="utf-8"><title>QA ${FREQ[s.freq]} ${s.machine} ${s.date}</title></head><body style="font-family:Arial,sans-serif;color:#111">
+  <h1 style="font-size:15pt;margin:0">${esc(S.cfg.inst)}</h1>
+  <h2 style="font-size:13pt;margin:4px 0 10px">Relatório de Controle de Qualidade — ${FREQ[s.freq]} · AAPM PG 8.b / TG-198</h2>
+  <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>Data</th><td ${td}>${brDate(s.date)}</td></tr>
+  <tr><th ${th}>Físico(s)</th><td ${td}>${splitFis(s.physicist).map(esc).join(' · ')}</td><th ${th}>Situação</th><td ${td}>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td></tr>
+  <tr><th ${th}>Resumo</th><td ${td} colspan="3">${sm.done}/${sm.total} itens concluídos · ${sm.ok} aprovados · <b style="color:#b91c1c">${sm.fail} reprovados</b></td></tr></table>
+  <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Item</th><th ${th}>Teste</th><th ${th}>Grupo</th><th ${th}>Maior desvio</th><th ${th}>Status</th></tr>
+  ${sm.list.map(it => { const ev = evaluateItem(it, mac, S.items[it.id]); return `<tr><td ${td}>${it.id}</td><td ${td}>${esc(it.n)}</td><td ${td}>${esc(it.g)}</td><td ${td}>${ev.metric === null ? '' : fmt(ev.metric) + ' ' + unitOf(it)}</td><td ${tdc(col(ev.status))}>${STATUS_TXT[ev.status]}</td></tr>`; }).join('')}</table>
+  <h2 style="font-size:12pt;margin-top:18px">Detalhamento</h2>${det}
+  <table style="width:100%;margin-top:40px"><tr>${splitFis(s.physicist).map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
+  <td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>Revisão / Supervisão</td></tr></table>
+  <p style="font-size:7.5pt;color:#666;margin-top:20px">Gerado em ${new Date().toLocaleString('pt-BR')} · ID da sessão ${s.id}</p></body></html>`;
+}
+async function makeReport() {
+  const html = reportHTML();
+  if (IS_GAS) {
+    const name = `QA_${FREQ[S.sess.freq]}_${S.sess.machine}_${S.sess.date}`.replace(/[^\w\-À-ú]+/g, '_');
+    const url = await call(API.savePdf(html, name, S.sess.id), 'Falha ao gerar PDF');
+    S.sess.report = url; toast('PDF salvo no Drive'); window.open(url, '_blank'); render();
+  } else {
+    const ov = document.createElement('div'); ov.className = 'modal rep';
+    ov.innerHTML = `<div class="box"><div class="row"><button class="pri" data-p>Imprimir / salvar PDF</button><button data-c>Fechar</button></div><iframe></iframe></div>`;
+    document.body.appendChild(ov);
+    const fr = ov.querySelector('iframe'); fr.srcdoc = html;
+    ov.querySelector('[data-c]').onclick = () => ov.remove();
+    ov.querySelector('[data-p]').onclick = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Impressão bloqueada nesta visualização — abra o Index.html no navegador', true); } };
+  }
+}
+
+/* -------------------------------- boot -------------------------------- */
+async function boot() {
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => nav(b.dataset.v === 'session' && !S.sess ? 'home' : b.dataset.v));
+  S.cfg = Object.assign({}, DEFAULT_CFG, await call(API.getConfig()) || {});
+  $('#mode').textContent = IS_GAS ? 'Google Sheets' : 'Modo local (navegador)';
+  render();
+}
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+boot();
+
+</script>
+</body>
+</html>

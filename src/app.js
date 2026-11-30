@@ -1,0 +1,538 @@
+/* =====================================================================
+   INTERFACE
+   ===================================================================== */
+const S = { cfg: null, view: 'home', sess: null, items: {}, item: null, data: null, hist: [], dirty: false };
+const $ = q => document.querySelector(q);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const brDate = d => d ? d.split('-').reverse().join('/') : '';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const machineOf = name => S.cfg.machines.find(m => m.name === name) || S.cfg.machines[0];
+const isAp = it => (S.cfg.ap[it.id] ?? (it.req ? true : it.ap));
+const itemsFor = (freq, machine) => CATALOG.filter(it => it.f === freq && isAp(it) && machineHas(machine, it) && !(it.srsOnly && machine.cls !== 2));
+const pill = st => `<span class="pill ${st}">${STATUS_TXT[st]}</span>`;
+
+function toast(msg, err) {
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+function ask(msg, okTxt) {
+  return new Promise(res => {
+    const w = document.createElement('div'); w.className = 'modal';
+    w.innerHTML = `<div class="box"><p>${esc(msg)}</p><div class="row"><button class="pri" data-y>${esc(okTxt || 'Confirmar')}</button><button data-n>Cancelar</button></div></div>`;
+    document.body.appendChild(w);
+    w.querySelector('[data-y]').onclick = () => { w.remove(); res(true); };
+    w.querySelector('[data-n]').onclick = () => { w.remove(); res(false); };
+    w.querySelector('[data-y]').focus();
+  });
+}
+function busy(on) { $('#busy').style.display = on ? 'flex' : 'none'; }
+async function call(p, msg) {
+  busy(true);
+  try { return await p; } catch (e) { toast((msg || 'Erro') + ': ' + (e.message || e), true); throw e; } finally { busy(false); }
+}
+
+
+/* ------------------- físicos: vários nomes em "chips" ------------------- */
+const splitFis = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
+const fisChips = s => splitFis(s).map(n => `<span class="chip sm">${esc(n)}</span>`).join(' ');
+function chipInput(box, initial) {
+  const names = [...initial]; let drawing = false;
+  const add = t => String(t || '').split(/[;,]/).map(x => x.trim()).filter(Boolean)
+    .forEach(x => { if (!names.some(n => n.toLowerCase() === x.toLowerCase())) names.push(x); });
+  const draw = focus => {
+    drawing = true;
+    box.innerHTML = names.map((n, i) => `<span class="chip">${esc(n)}<button type="button" data-x="${i}" title="Remover">×</button></span>`).join('') +
+      `<input list="fisList" autocomplete="off" placeholder="${names.length ? 'Adicionar outro…' : 'Digite o nome e tecle Enter'}">`;
+    drawing = false;
+    const inp = box.querySelector('input');
+    inp.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (inp.value.trim()) { add(inp.value); draw(true); } }
+      else if (e.key === 'Backspace' && !inp.value && names.length) { names.pop(); draw(true); }
+    };
+    inp.oninput = e => {
+      const v = inp.value;
+      if (/[;,]/.test(v) || ((!e.inputType || e.inputType === 'insertReplacementText') && S.cfg.physicists.includes(v.trim()))) { add(v); draw(true); }
+    };
+    inp.onblur = () => { if (drawing) return; setTimeout(() => { if (inp.isConnected && inp.value.trim() && document.activeElement !== inp) { add(inp.value); draw(false); } }, 250); };
+    box.querySelectorAll('[data-x]').forEach(b => b.onmousedown = e => { e.preventDefault(); names.splice(+b.dataset.x, 1); draw(true); });
+    if (focus) inp.focus();
+  };
+  box.onclick = e => { if (e.target === box) box.querySelector('input').focus(); };
+  draw(false);
+  return () => { const inp = box.querySelector('input'); if (inp && inp.value.trim()) { add(inp.value); draw(false); } return [...names]; };
+}
+
+/* ---------------------------- navegação ---------------------------- */
+async function nav(v) {
+  if (S.dirty && !(await ask('Há alterações não salvas neste item. Sair mesmo assim?', 'Sair sem salvar'))) return;
+  S.dirty = false; S.view = v; render();
+}
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view || ((S.view === 'item' || S.view === 'info') && b.dataset.v === 'session')));
+  $('#inst').textContent = S.cfg.inst;
+  const fn = { home: vHome, session: vSession, item: vItem, info: vInfo, hist: vHist, trend: vTrend, cfg: vCfg }[S.view];
+  fn(); window.scrollTo(0, 0);
+}
+
+/* ------------------------------ início ----------------------------- */
+async function vHome() {
+  const sessions = await call(API.listSessions());
+  const drafts = sessions.filter(s => s.status !== 'finalizada').sort((a, b) => a.date < b.date ? 1 : -1);
+  const due = { D: 1, S: 7, M: 31, A: 366 };
+  const dueRows = S.cfg.machines.map(m => {
+    const cells = Object.keys(FREQ).map(f => {
+      const last = sessions.filter(s => s.machine === m.name && s.freq === f && s.status === 'finalizada').sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      if (!last) return `<td><span class="pill empty">nunca</span></td>`;
+      const days = Math.floor((new Date(today()) - new Date(last.date)) / 864e5);
+      const st = days > due[f] ? 'fail' : (last.fail ? 'partial' : 'ok');
+      return `<td><span class="pill ${st}">${brDate(last.date)}</span><small> há ${days} d</small></td>`;
+    }).join('');
+    return `<tr><th>${esc(m.name)} <small>${CLASSES[m.cls]}</small></th>${cells}</tr>`;
+  }).join('');
+  $('#main').innerHTML = `
+  <section class="card">
+    <h2>Nova sessão de QA</h2>
+    <div class="form4">
+      <label>Máquina<select id="nMac">${S.cfg.machines.map(m => `<option>${esc(m.name)}</option>`).join('')}</select></label>
+      <label>Frequência<select id="nFreq">${Object.entries(FREQ).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label>Data<input type="date" id="nDate" value="${today()}"></label>
+      <div class="fisw"><span class="lbl">Físico(s) responsável(is)</span><div class="chips" id="nFis"></div><datalist id="fisList">${S.cfg.physicists.map(p => `<option>${esc(p)}</option>`).join('')}</datalist><small class="muted">Enter, vírgula ou ponto e vírgula separam os nomes.</small></div>
+    </div>
+    <button class="pri" id="nGo">Iniciar sessão</button>
+  </section>
+  <section class="card"><h2>Último QA concluído por máquina</h2>
+    <table class="tbl"><tr><th></th>${Object.values(FREQ).map(f => `<th>${f}</th>`).join('')}</tr>${dueRows}</table>
+    <p class="muted">Vermelho = vencido. Amarelo = última sessão teve reprovação.</p></section>
+  <section class="card"><h2>Sessões em andamento</h2>
+    ${drafts.length ? `<table class="tbl">${drafts.map(s => `<tr><td>${brDate(s.date)}</td><td>${esc(s.machine)}</td><td>${FREQ[s.freq]}</td><td>${fisChips(s.physicist)}</td>
+      <td>${s.done || 0}/${s.total || 0}</td><td><button data-open="${s.id}">Continuar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma.</p>'}
+  </section>`;
+  const last = LS.get('qa_lastfis', []);
+  const getFis = chipInput($('#nFis'), Array.isArray(last) ? last : splitFis(last));
+  $('#nGo').onclick = async () => {
+    const list = getFis(); if (!list.length) return toast('Informe ao menos um físico responsável', true);
+    LS.set('qa_lastfis', list); const fis = list.join('; ');
+    const h = { id: uid(), date: $('#nDate').value, machine: $('#nMac').value, freq: $('#nFreq').value, physicist: fis, status: 'rascunho', ok: 0, fail: 0, done: 0, total: itemsFor($('#nFreq').value, machineOf($('#nMac').value)).length, report: '' };
+    await call(API.upsertSession(h), 'Falha ao criar sessão');
+    openSession(h.id);
+  };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSession(b.dataset.open));
+}
+
+async function openSession(id) {
+  const s = await call(API.getSession(id), 'Falha ao abrir sessão');
+  S.sess = s.header; S.items = s.items || {}; S.view = 'session'; render();
+}
+
+/* ------------------------------ sessão ----------------------------- */
+function sessionSummary() {
+  const mac = machineOf(S.sess.machine), list = itemsFor(S.sess.freq, mac);
+  const ev = list.map(it => evaluateItem(it, mac, S.items[it.id]).status);
+  return { list, ev, ok: ev.filter(x => x === 'ok').length, fail: ev.filter(x => x === 'fail').length, done: ev.filter(x => ['ok', 'fail', 'na'].includes(x)).length, total: list.length };
+}
+function vSession() {
+  if (!S.sess) return nav('home');
+  const mac = machineOf(S.sess.machine), sm = sessionSummary();
+  const groups = [...new Set(sm.list.map(i => i.g))];
+  const fin = S.sess.status === 'finalizada';
+  $('#main').innerHTML = `
+  <section class="card head">
+    <div><h2>${FREQ[S.sess.freq]} · ${esc(S.sess.machine)} <small>${CLASSES[mac.cls]}</small></h2>
+    <p class="muted">${brDate(S.sess.date)} · ${fisChips(S.sess.physicist)} · ${fin ? '<b>Finalizada</b>' : 'Rascunho'}</p></div>
+    <div class="prog"><div style="width:${sm.total ? 100 * sm.done / sm.total : 0}%"></div></div>
+    <p>${sm.done}/${sm.total} concluídos · <span class="ok-t">${sm.ok} aprovados</span> · <span class="fail-t">${sm.fail} reprovados</span></p>
+    <div class="row">
+      ${fin ? `<button id="reopen">Reabrir para edição</button>` : `<button class="pri" id="finish">Finalizar sessão</button>`}
+      <button id="rep">Gerar relatório</button>
+      ${S.sess.report ? `<a class="btn" target="_blank" href="${esc(S.sess.report)}">Abrir PDF no Drive</a>` : ''}
+    </div>
+  </section>
+  ${groups.map(g => `<section class="card"><h3>${esc(g)}</h3><div class="items">
+    ${sm.list.filter(i => i.g === g).map(it => {
+      const e = evaluateItem(it, mac, S.items[it.id]);
+      return `<button class="item ${e.status}" data-it="${it.id}">
+        <span class="iid">${it.id}</span><span class="nm">${esc(it.n)}</span>
+        <span class="lim">${esc(it.lim)}</span>
+        <span class="st">${pill(e.status)}${e.metric !== null ? ` <b>${fmt(e.metric)} ${unitOf(it)}</b>` : ''}</span></button>`;
+    }).join('')}</div></section>`).join('')}`;
+  document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
+  const fb = $('#finish'); if (fb) fb.onclick = async () => {
+    if (sm.done < sm.total && !(await ask(`${sm.total - sm.done} item(ns) ainda pendente(s). Finalizar mesmo assim?`, 'Finalizar'))) return;
+    Object.assign(S.sess, { status: 'finalizada', ok: sm.ok, fail: sm.fail, done: sm.done, total: sm.total });
+    await call(API.upsertSession(S.sess)); toast('Sessão finalizada'); render();
+  };
+  const ro = $('#reopen'); if (ro) ro.onclick = async () => { S.sess.status = 'rascunho'; await call(API.upsertSession(S.sess)); render(); };
+  $('#rep').onclick = () => makeReport();
+}
+
+
+/* -------------------- links de referência e testes citados -------------------- */
+const REF_URL = { 'TG-198': 'https://aapm.onlinelibrary.wiley.com/doi/epdf/10.1002/mp.14992', 'PG 8.b': 'https://aapm.onlinelibrary.wiley.com/doi/epdf/10.1002/acm2.14160' };
+const linkRefs = html => html.replace(/TG-198|PG 8\.b/g, m => `<a class="reflink" href="${REF_URL[m]}" target="_blank" rel="noopener">${m}</a>`);
+/* texto do catálogo -> HTML seguro com links das guidelines e testes citados [[ID|rótulo]] */
+const richText = t => linkRefs(esc(t)).replace(/\[\[([A-Z]-[A-Z]{3,4}-\d{2})\|([^\]]+)\]\]/g, (_, id, lb) => `<button type="button" class="xref" data-ref="${id}">${lb}</button>`);
+function itemInfoHtml(it) {
+  return `<div class="meta"><span><b>Action limit:</b> ${richText(it.lim)}</span><span><b>Referências:</b> ${it.refs.map(richText).join(' · ')}</span>
+    ${it.hsl ? `<span><b>Feito no Serviço:</b> ${esc(it.hsl)}</span>` : ''}</div>
+    ${(PROC[it.id] || []).length ? `<div class="proc"><div class="ph">Como realizar</div>${PROC[it.id].map(([r, t]) => `<p><span class="pref">${linkRefs(esc(r))}</span> ${richText(t)}</p>`).join('')}</div>` : ''}
+    ${it.m.hint ? `<p class="hint">${richText(it.m.hint)}</p>` : ''}${it.obs ? `<p class="hint">Obs.: ${richText(it.obs)}</p>` : ''}`;
+}
+/* janela flutuante ao passar o mouse (ou tocar) num teste citado */
+let popT = null;
+function bindXrefs() {
+  document.querySelectorAll('.xref').forEach(b => {
+    const show = () => {
+      clearTimeout(popT); document.querySelectorAll('.xpop').forEach(x => x.remove());
+      const it = CATALOG.find(i => i.id === b.dataset.ref); if (!it) return;
+      const inSess = S.sess && S.sess.status !== undefined && sessionSummary().list.some(i => i.id === it.id);
+      const pop = document.createElement('div'); pop.className = 'xpop';
+      pop.innerHTML = `<div><span class="iid">${it.id}</span> <b>${esc(it.n)}</b></div><div class="muted">${FREQ[it.f]} · ${esc(it.lim)}</div>
+        <button class="pri" type="button">${inSess ? 'Ir para o teste' : 'Ver página do teste'}</button>`;
+      document.body.appendChild(pop);
+      const r = b.getBoundingClientRect();
+      pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
+      pop.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+      pop.onmouseenter = () => clearTimeout(popT); pop.onmouseleave = hide;
+      pop.querySelector('button').onclick = () => { pop.remove(); goTest(it.id, inSess); };
+    };
+    const hide = () => { clearTimeout(popT); popT = setTimeout(() => document.querySelectorAll('.xpop').forEach(x => x.remove()), 250); };
+    b.onmouseenter = show; b.onfocus = show; b.onmouseleave = hide; b.onclick = e => { e.preventDefault(); show(); };
+  });
+}
+document.addEventListener('click', e => { if (!e.target.closest('.xpop,.xref')) document.querySelectorAll('.xpop').forEach(x => x.remove()); });
+async function goTest(id, inSess) {
+  if (inSess) {
+    if (S.dirty && !(await ask('Há alterações não salvas neste item. Sair mesmo assim?', 'Sair sem salvar'))) return;
+    S.dirty = false; return openItem(id);
+  }
+  S.infoFrom = S.view; S.infoId = id; S.view = 'info'; render();
+}
+async function vInfo() {
+  const it = CATALOG.find(i => i.id === S.infoId);
+  const mac = S.sess ? machineOf(S.sess.machine) : S.cfg.machines[0];
+  const back = S.infoFrom === 'item' && S.item ? `← Voltar para ${S.item.id}` : '← Voltar';
+  $('#main').innerHTML = `<section class="card head"><button class="link" id="iback">${back}</button>
+    <h2><span class="iid">${it.id}</span> ${esc(it.n)} <small>· ${FREQ[it.f]}</small></h2>${itemInfoHtml(it)}
+    <p class="muted">Este teste pertence ao QA ${FREQ[it.f].toLowerCase()}. Para preenchê-lo, inicie ou abra uma sessão ${FREQ[it.f].toLowerCase()}.</p></section>
+    <section class="card"><h3>Histórico deste item — ${esc(mac.name)}</h3><div id="hist"><p class="muted">Carregando…</p></div></section>`;
+  $('#iback').onclick = () => { S.view = S.infoFrom || 'home'; render(); };
+  bindXrefs();
+  const hist = await API.getItemHistory(mac.name, it.id);
+  $('#hist').innerHTML = histBlock(it, mac, hist);
+}
+
+/* ------------------------------- item ------------------------------ */
+async function openItem(id) {
+  S.item = CATALOG.find(i => i.id === id);
+  S.data = JSON.parse(JSON.stringify(S.items[id] || {}));
+  const all = await call(API.getItemHistory(S.sess.machine, id));
+  S.hist = all.filter(h => h.sid !== S.sess.id);
+  // pré-preenche baselines/referências com o último registro desta máquina
+  if (!S.items[id] && S.item.m.k === 'grid') {
+    const last = S.hist[S.hist.length - 1];
+    const refs = fieldsOf(S.item).filter(f => f.ref);
+    S.data.rows = {};
+    expandRows(S.item, machineOf(S.sess.machine)).forEach(r => {
+      const o = {};
+      refs.forEach(f => {
+        const pv = last && last.data.rows && last.data.rows[r.key] ? last.data.rows[r.key][f.k] : undefined;
+        if (pv !== undefined && pv !== '') o[f.k] = pv; else if (r.def && r.def[f.k] !== undefined) o[f.k] = r.def[f.k]; else if (f.def !== undefined) o[f.k] = f.def;
+      });
+      if (Object.keys(o).length) S.data.rows[r.key] = o;
+    });
+    if (last && last.data.equip) S.data.equip = last.data.equip;
+  }
+  S.dirty = false; S.view = 'item'; render();
+}
+
+function vItem() {
+  const it = S.item, mac = machineOf(S.sess.machine), d = S.data, ro = S.sess.status === 'finalizada';
+  const sm = sessionSummary(), idx = sm.list.findIndex(x => x.id === it.id);
+  let body = '';
+  if (it.m.k === 'check') {
+    const list = it.m.items || ['Funcionamento'];
+    d.checks = d.checks || {};
+    body = `<table class="tbl chk">${list.map(l => `<tr><td>${esc(l)}</td><td class="tri" data-ck="${esc(l)}">
+      ${['OK', 'Falha', 'N/A'].map(o => `<button class="${d.checks[l] === o ? 'sel ' + (o === 'OK' ? 'ok' : o === 'Falha' ? 'fail' : 'na') : ''}" data-o="${o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}
+      </td></tr>`).join('')}</table>`;
+  } else {
+    const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
+    const rows = expandRows(it, mac); d.rows = d.rows || {}; d.shared = d.shared || {};
+    let lastG = null;
+    body = `${shared.length ? `<div class="form4">${shared.map(f => {
+      if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
+      return `<label>${esc(f.l)}${f.units ? '' : ''}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
+    <div class="scroll"><table class="tbl grid">
+      <thead><tr><th>${typeof it.m.rows === 'object' && it.m.rows.by ? '' : 'Linha'}</th>${rowF.map(f => `<th>${esc(f.l)}${f.ref ? ' <small title="Pré-preenchido com o último registro">↺</small>' : ''}</th>`).join('')}
+      <th>Resultado</th><th>Tol.</th><th></th><th>N/A</th></tr></thead><tbody>
+      ${rows.map(r => {
+        const v = d.rows[r.key] || {};
+        const gh = r.group && r.group !== lastG ? (lastG = r.group, `<tr class="grp"><td colspan="${rowF.length + 5}">${esc(r.group)}</td></tr>`) : '';
+        return gh + `<tr data-rk="${esc(r.key)}" class="${v.na ? 'na' : ''}"><th>${esc(r.label)}</th>
+          ${rowF.map(f => `<td><input ${f.text ? '' : 'inputmode="decimal"'} data-f="${f.k}" value="${esc(v[f.k])}" ${ro ? 'disabled' : ''} class="${f.ref ? 'ref' : ''}"></td>`).join('')}
+          <td class="res"></td><td class="tol">${r.tol === null || r.tol === undefined ? (it.m.calc === 'psqa' ? '' : 'NA') : '±' + fmt(r.tol, r.tol % 1 ? 1 : 0) + ' ' + unitOf(it)}</td><td class="pf"></td>
+          <td><input type="checkbox" data-na ${v.na ? 'checked' : ''} ${ro ? 'disabled' : ''}></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
+  $('#main').innerHTML = `
+  <section class="card head">
+    <button class="link" id="back">← ${FREQ[S.sess.freq]} · ${esc(S.sess.machine)}</button>
+    <h2>${esc(it.n)} <span class="iid">${it.id}</span><span class="pos ${(() => { const st = S.items[it.id] ? evaluateItem(it, mac, S.items[it.id]).status : 'empty'; return st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : ''; })()}" title="Posição do teste nesta sessão">${idx + 1} de ${sm.list.length}</span></h2>
+    ${itemInfoHtml(it)}
+    <div id="sum"></div>
+  </section>
+  <section class="card">
+    <label class="inl"><input type="checkbox" id="itNA" ${d.na ? 'checked' : ''} ${ro ? 'disabled' : ''}> Item não realizado / não aplicável nesta sessão</label>
+    ${body}
+  </section>
+  <section class="card">
+    <div class="form2">
+      ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input id="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
+      <label>Link da evidência (arquivo/pasta no Drive)<input id="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
+    </div>
+    <label>Observações<textarea id="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
+    <label id="actW">Ação tomada (obrigatória se reprovado)<textarea id="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
+    <div class="row">
+      ${ro ? '<span class="muted">Sessão finalizada — reabra para editar.</span>' : `<button class="pri" id="save">Salvar</button>${idx >= sm.list.length - 1 ? '<button id="saveBack">Salvar e voltar ao resumo da sessão</button>' : '<button id="saveNext">Salvar e próximo →</button>'}`}
+      ${S.hist.length && it.m.k === 'grid' && !ro ? `<button id="copyLast">Copiar valores da última sessão</button>` : ''}
+    </div>
+  </section>
+  <section class="card"><h3>Histórico deste item — ${esc(S.sess.machine)}</h3><div id="hist"></div></section>`;
+
+  const upd = () => {
+    const ev = evaluateItem(it, mac, d);
+    $('#sum').innerHTML = `${pill(ev.status)}${ev.metric !== null ? ` <span>Maior desvio: <b>${fmt(ev.metric)} ${unitOf(it)}</b></span>` : ''}`;
+    $('#actW').style.display = ev.status === 'fail' || d.act ? '' : 'none';
+    if (it.m.k === 'grid') ev.rows.forEach(r => {
+      const tr = document.querySelector(`tr[data-rk="${CSS.escape(r.key)}"]`); if (!tr) return;
+      tr.querySelector('.res').innerHTML = r.na ? '—' : r.v === null || r.v === undefined ? `<small>${esc(r.info || '')}</small>` : `<b>${fmt(r.v)}</b> ${unitOf(it)}${r.info ? `<br><small>${esc(r.info)}</small>` : ''}`;
+      tr.querySelector('.pf').innerHTML = r.pass === true ? '<span class="dot ok">✓</span>' : r.pass === false ? '<span class="dot fail">✗</span>' : '';
+      tr.classList.toggle('bad', r.pass === false);
+    });
+  };
+  const mark = () => { S.dirty = true; upd(); };
+  document.querySelectorAll('input[data-f]').forEach(inp => {
+    inp.oninput = () => { const k = inp.closest('tr').dataset.rk; (d.rows[k] = d.rows[k] || {})[inp.dataset.f] = inp.value.replace(',', '.'); mark(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('input[data-f]:not([disabled])')]; const n = all[all.indexOf(inp) + 1]; if (n) n.focus(); } };
+  });
+  document.querySelectorAll('select[data-unit]').forEach(sel => sel.onchange = () => {
+    const k = sel.dataset.unit, from = d.shared[k + '_u'] || 'kPa', to = sel.value, inp = document.querySelector(`input[data-sh="${k}"]`);
+    if (num(d.shared[k]) !== null) { d.shared[k] = String(+(d.shared[k] * P_UNITS[from] / P_UNITS[to]).toFixed(P_DEC[to])); inp.value = d.shared[k]; }
+    d.shared[k + '_u'] = to; LS.set('qa_punit', to); mark();
+  });
+  document.querySelectorAll('input[data-sh]').forEach(inp => inp.oninput = () => { d.shared[inp.dataset.sh] = inp.value.replace(',', '.'); mark(); });
+  document.querySelectorAll('input[data-na]').forEach(cb => cb.onchange = () => { const tr = cb.closest('tr'), k = tr.dataset.rk; (d.rows[k] = d.rows[k] || {}).na = cb.checked; tr.classList.toggle('na', cb.checked); mark(); });
+  document.querySelectorAll('[data-ck]').forEach(td => td.querySelectorAll('button').forEach(b => b.onclick = () => {
+    d.checks[td.dataset.ck] = d.checks[td.dataset.ck] === b.dataset.o ? '' : b.dataset.o; S.dirty = true; vItemKeep();
+  }));
+  $('#itNA').onchange = e => { d.na = e.target.checked; mark(); };
+  ['equip', 'link', 'obs', 'act'].forEach(k => { const el = $('#' + k); if (el) el.oninput = () => { d[k] = el.value; S.dirty = true; }; });
+  $('#back').onclick = () => nav('session');
+  const save = async next => {
+    const ev = evaluateItem(it, mac, d);
+    if (ev.status === 'fail' && !(d.act || '').trim()) { toast('Descreva a ação tomada para o item reprovado', true); $('#act').focus(); return; }
+    d.savedAt = new Date().toISOString();
+    await call(API.saveItem(S.sess.id, it.id, d, flattenItem(S.sess, it, mac, d)), 'Falha ao salvar');
+    S.items[it.id] = JSON.parse(JSON.stringify(d)); S.dirty = false;
+    const sm2 = sessionSummary(); Object.assign(S.sess, { ok: sm2.ok, fail: sm2.fail, done: sm2.done, total: sm2.total });
+    await call(API.upsertSession(S.sess));
+    toast('Salvo');
+    if (next === 'back') { S.view = 'session'; render(); } else if (next) openItem(sm2.list[idx + 1].id); else render();
+  };
+  const sb = $('#save'); if (sb) sb.onclick = () => save(false);
+  const sn = $('#saveNext'); if (sn) sn.onclick = () => save(true);
+  const sbk = $('#saveBack'); if (sbk) sbk.onclick = () => save('back');
+  const cl = $('#copyLast'); if (cl) cl.onclick = () => {
+    const last = S.hist[S.hist.length - 1]; if (!last) return;
+    S.data = { ...JSON.parse(JSON.stringify(last.data)), obs: '', act: '', link: '' }; S.dirty = true; vItemKeep();
+  };
+  upd(); bindXrefs();
+  $('#hist').innerHTML = histBlock(it, mac, [...S.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }]);
+}
+function vItemKeep() { const y = window.scrollY; vItem(); window.scrollTo(0, y); }
+
+/* ------------------------ gráficos de tendência ------------------------ */
+const PAL = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#475569', '#ea580c'];
+function lineChart(series, tol, unit) {
+  const W = 760, H = 260, L = 46, R = 12, T = 12, B = 36;
+  const xs = [...new Set(series.flatMap(s => s.pts.map(p => p.x)))].sort();
+  if (!xs.length) return '<p class="muted">Sem dados ainda.</p>';
+  let ys = series.flatMap(s => s.pts.map(p => p.y)); if (tol) ys = ys.concat([tol * 1.2, -tol * 1.2]);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const X = x => L + (xs.length === 1 ? (W - L - R) / 2 : xs.indexOf(x) * (W - L - R) / (xs.length - 1));
+  const Y = y => T + (y1 - y) * (H - T - B) / (y1 - y0);
+  const ticks = 5, tv = [...Array(ticks + 1)].map((_, i) => y0 + i * (y1 - y0) / ticks);
+  let g = tv.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, 1)}</text>`).join('');
+  if (tol) g += `<rect x="${L}" width="${W - L - R}" y="${Y(tol)}" height="${Y(-tol) - Y(tol)}" class="band"/><line x1="${L}" x2="${W - R}" y1="${Y(tol)}" y2="${Y(tol)}" class="tl"/><line x1="${L}" x2="${W - R}" y1="${Y(-tol)}" y2="${Y(-tol)}" class="tl"/>`;
+  const step = Math.ceil(xs.length / 8);
+  g += xs.map((x, i) => i % step ? '' : `<text x="${X(x)}" y="${H - 14}" text-anchor="middle">${brDate(x).slice(0, 5)}/${x.slice(2, 4)}</text>`).join('');
+  g += series.map((s, i) => `<polyline fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="2" points="${s.pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}"/>` +
+    s.pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${PAL[i % PAL.length]}"><title>${esc(s.name)} · ${brDate(p.x)}: ${fmt(p.y)} ${unit}</title></circle>`).join('')).join('');
+  const leg = series.map((s, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(s.name)}</span>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart">${g}</svg><div class="legend">${leg}</div>`;
+}
+function histSeries(it, mac, hist) {
+  const map = {};
+  hist.forEach(h => {
+    const ev = evaluateItem(it, mac, h.data);
+    ev.rows.forEach(r => { if (r.v !== null && r.v !== undefined && !r.na) (map[r.key] = map[r.key] || []).push({ x: h.date, y: r.v }); });
+  });
+  return Object.entries(map).map(([name, pts]) => ({ name, pts }));
+}
+function histBlock(it, mac, hist) {
+  if (it.m.k === 'check') {
+    return hist.length ? `<table class="tbl">${hist.slice(-15).reverse().map(h => `<tr><td>${brDate(h.date)}${h.cur ? ' (atual)' : ''}</td><td>${pill(evaluateItem(it, mac, h.data).status)}</td><td>${esc(h.data.obs || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem registros.</p>';
+  }
+  const series = histSeries(it, mac, hist);
+  const tols = expandRows(it, mac).map(r => r.tol).filter(t => t !== null && t !== undefined);
+  const tol = it.m.calc === 'psqa' ? null : (tols.length && tols.every(t => t === tols[0]) ? tols[0] : null);
+  return lineChart(series, tol, unitOf(it));
+}
+
+/* ----------------------------- histórico ----------------------------- */
+async function vHist() {
+  const all = (await call(API.listSessions())).sort((a, b) => a.date < b.date ? 1 : -1);
+  const fm = LS.get('qa_hf', { m: '', f: '' });
+  const list = all.filter(s => (!fm.m || s.machine === fm.m) && (!fm.f || s.freq === fm.f));
+  $('#main').innerHTML = `<section class="card"><h2>Histórico de sessões</h2>
+    <div class="form4"><label>Máquina<select id="hm"><option value="">Todas</option>${S.cfg.machines.map(m => `<option ${fm.m === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <label>Frequência<select id="hf"><option value="">Todas</option>${Object.entries(FREQ).map(([k, v]) => `<option value="${k}" ${fm.f === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="scroll"><table class="tbl"><tr><th>Data</th><th>Máquina</th><th>Freq.</th><th>Físico</th><th>Status</th><th>Itens</th><th>Aprov.</th><th>Reprov.</th><th></th></tr>
+    ${list.map(s => `<tr><td>${brDate(s.date)}</td><td>${esc(s.machine)}</td><td>${FREQ[s.freq]}</td><td>${fisChips(s.physicist)}</td>
+      <td>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td><td>${s.done || 0}/${s.total || 0}</td><td class="ok-t">${s.ok || 0}</td><td class="fail-t">${s.fail || 0}</td>
+      <td class="row"><button data-open="${s.id}">Abrir</button>${s.report ? `<a class="btn" target="_blank" href="${esc(s.report)}">PDF</a>` : ''}<button class="danger" data-del="${s.id}">Excluir</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Nenhuma sessão.</td></tr>'}
+    </table></div></section>`;
+  $('#hm').onchange = $('#hf').onchange = () => { LS.set('qa_hf', { m: $('#hm').value, f: $('#hf').value }); vHist(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSession(b.dataset.open));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!(await ask('Excluir definitivamente esta sessão e todos os seus resultados?', 'Excluir'))) return;
+    await call(API.deleteSession(b.dataset.del)); toast('Sessão excluída'); vHist();
+  });
+}
+
+/* ----------------------------- tendências ----------------------------- */
+async function vTrend() {
+  const st = LS.get('qa_tr', { m: S.cfg.machines[0].name, it: 'M-DOS-01' });
+  const mac = machineOf(st.m), it = CATALOG.find(i => i.id === st.it) || CATALOG[0];
+  const hist = await call(API.getItemHistory(mac.name, it.id));
+  const opts = Object.entries(FREQ).map(([f, fn]) => `<optgroup label="${fn}">${CATALOG.filter(i => i.f === f && i.m.k === 'grid').map(i => `<option value="${i.id}" ${i.id === it.id ? 'selected' : ''}>${i.id} — ${esc(i.n)}</option>`).join('')}</optgroup>`).join('');
+  const series = histSeries(it, mac, hist);
+  $('#main').innerHTML = `<section class="card"><h2>Tendências</h2>
+    <div class="form2"><label>Máquina<select id="tm">${S.cfg.machines.map(m => `<option ${m.name === mac.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <label>Teste<select id="ti">${opts}</select></label></div>
+    <p class="muted">Action limit: ${esc(it.lim)} · ${hist.length} registro(s)</p>
+    ${histBlock(it, mac, hist)}</section>
+    <section class="card"><h3>Valores</h3><div class="scroll"><table class="tbl"><tr><th>Linha</th>${hist.map(h => `<th>${brDate(h.date)}</th>`).join('')}</tr>
+    ${series.map(s => `<tr><th>${esc(s.name)}</th>${hist.map(h => { const p = s.pts.find(q => q.x === h.date); return `<td>${p ? fmt(p.y) : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></section>`;
+  $('#tm').onchange = $('#ti').onchange = () => { LS.set('qa_tr', { m: $('#tm').value, it: $('#ti').value }); vTrend(); };
+}
+
+/* ---------------------------- configurações ---------------------------- */
+function vCfg() {
+  const c = JSON.parse(JSON.stringify(S.cfg));
+  const macRow = (m, i) => `<tr data-mi="${i}"><td><input data-k="name" value="${esc(m.name)}"></td><td><input data-k="model" value="${esc(m.model)}"></td>
+    <td><select data-k="cls">${CLASSES.map((x, j) => `<option value="${j}" ${+m.cls === j ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+    <td><input data-k="photons" value="${esc(m.photons.join(', '))}"></td><td><input data-k="electrons" value="${esc(m.electrons.join(', '))}"></td>
+    <td class="caps">${CAPS.map(cp => `<label class="inl"><input type="checkbox" data-cap="${cp.k}" ${capsOf(m)[cp.k] ? 'checked' : ''}> ${cp.l}</label>`).join('')}</td>
+    <td><button class="danger" data-rm="${i}">✕</button></td></tr>`;
+  $('#main').innerHTML = `<section class="card"><h2>Configurações</h2>
+    <label>Instituição / serviço<input id="cInst" value="${esc(c.inst)}"></label>
+    <label>Físicos (um por linha)<textarea id="cFis" rows="3">${esc(c.physicists.join('\n'))}</textarea></label></section>
+    <section class="card"><h3>Máquinas</h3><p class="muted">A classe define as tolerâncias escalonadas do TG-198: <b>nIMRT (3D)</b> = só campos estáticos/3D; <b>IMRT / VMAT</b> = IMRT ou VMAT sem SRS/SBRT; <b>SRS / SBRT</b> = trata estereotaxia. Energias separadas por vírgula. Os recursos desmarcados escondem os testes correspondentes nas sessões da máquina; os testes de elétrons somem se a lista de elétrons estiver vazia.</p>
+    <div class="scroll"><table class="tbl" id="macs"><tr><th>Nome</th><th>Modelo</th><th>Classe</th><th>Fótons</th><th>Elétrons</th><th>Recursos</th><th></th></tr>${c.machines.map(macRow).join('')}</table></div>
+    <button id="addM">+ Máquina</button></section>
+    <section class="card"><h3>Itens aplicáveis no serviço</h3><p class="muted">Desmarque o que não se aplica. Valor inicial veio da coluna "Aplicável?" da planilha.</p>
+    ${Object.entries(FREQ).map(([f, fn]) => `<details><summary>${fn} (${CATALOG.filter(i => i.f === f).length})</summary>
+      ${CATALOG.filter(i => i.f === f).map(i => `<label class="inl"><input type="checkbox" data-ap="${i.id}" ${(c.ap[i.id] ?? (i.req ? true : i.ap)) ? 'checked' : ''}> <span class="iid">${i.id}</span> ${esc(i.n)}${i.req ? ` <small class="muted">(depende do recurso: ${i.req.map(r => r === 'ele' ? 'elétrons' : CAPS.find(x => x.k === r).l).join(' ou ')})</small>` : ''}</label>`).join('')}</details>`).join('')}
+    </section>
+    <section class="card row"><button class="pri" id="cSave">Salvar configurações</button>
+    ${IS_GAS ? '' : '<button id="exp">Exportar backup (JSON)</button><label class="btn">Importar backup<input type="file" id="imp" accept=".json" hidden></label>'}</section>`;
+  $('#addM').onclick = () => { $('#macs').insertAdjacentHTML('beforeend', macRow({ name: 'Nova máquina', model: '', cls: 1, photons: ['6X'], electrons: [] }, Date.now())); };
+  $('#macs').onclick = e => { if (e.target.dataset.rm !== undefined) e.target.closest('tr').remove(); };
+  $('#macs').onchange = e => { if (e.target.dataset.k === 'cls') { const mod = e.target.closest('tr').querySelector('[data-cap="mod"]'); if (+e.target.value === 0) mod.checked = false; else mod.checked = true; } };
+  $('#cSave').onclick = async () => {
+    const machines = [...document.querySelectorAll('#macs tr[data-mi]')].map(tr => {
+      const g = k => tr.querySelector(`[data-k="${k}"]`).value;
+      const sp = v => v.split(',').map(x => x.trim()).filter(Boolean);
+      const caps = {}; tr.querySelectorAll('[data-cap]').forEach(cb => caps[cb.dataset.cap] = cb.checked);
+      return { name: g('name').trim(), model: g('model'), cls: +g('cls'), photons: sp(g('photons')), electrons: sp(g('electrons')), caps };
+    }).filter(m => m.name);
+    if (!machines.length) return toast('Cadastre ao menos uma máquina', true);
+    const ap = {}; document.querySelectorAll('[data-ap]').forEach(cb => { const it = CATALOG.find(i => i.id === cb.dataset.ap); if (cb.checked !== (it.req ? true : it.ap)) ap[it.id] = cb.checked; });
+    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap };
+    await call(API.saveConfig(S.cfg)); toast('Configurações salvas'); render();
+  };
+  const ex = $('#exp'); if (ex) ex.onclick = async () => {
+    const blob = new Blob([JSON.stringify(await API.exportAll(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `qa-tg198-backup-${today()}.json`; a.click();
+  };
+  const im = $('#imp'); if (im) im.onchange = async () => {
+    const f = im.files[0]; if (!f) return;
+    await API.importAll(JSON.parse(await f.text())); S.cfg = await API.getConfig() || S.cfg; toast('Backup importado'); render();
+  };
+}
+
+/* ------------------------------ relatório ------------------------------ */
+function reportHTML() {
+  const s = S.sess, mac = machineOf(s.machine), sm = sessionSummary();
+  const td = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt"';
+  const th = 'style="border:1px solid #999;padding:3px 5px;font-size:9pt;background:#e8edf3;text-align:left"';
+  const tdc = c => `style="border:1px solid #999;padding:3px 5px;font-size:9pt;color:${c};font-weight:bold"`;
+  const col = st => ({ ok: '#0a7a3d', fail: '#b91c1c', partial: '#a16207', empty: '#555', na: '#555' }[st]);
+  let det = '';
+  sm.list.forEach(it => {
+    const d = S.items[it.id] || {}, ev = evaluateItem(it, mac, d);
+    det += `<h3 style="font-size:11pt;margin:14px 0 4px">${it.id} — ${esc(it.n)} <span style="color:${col(ev.status)}">[${STATUS_TXT[ev.status]}]</span></h3>
+      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}${d.equip ? ' · Equip.: ' + esc(d.equip) : ''}</div>`;
+    if (ev.rows.length && it.m.k === 'grid') {
+      const flds = fieldsOf(it);
+      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px"><tr><th ${th}>Linha</th>${flds.map(f => `<th ${th}>${esc(f.l)}${f.units ? ' (' + esc((d.shared || {})[f.k + '_u'] || 'kPa') + ')' : ''}</th>`).join('')}<th ${th}>Resultado</th><th ${th}>Tol.</th><th ${th}>Status</th></tr>
+        ${ev.rows.map(r => { const v = Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {}); return `<tr><td ${td}>${esc(r.key)}</td>${flds.map(f => `<td ${td}>${esc(v[f.k] ?? '')}</td>`).join('')}
+        <td ${td}>${r.v === null || r.v === undefined ? '' : fmt(r.v) + ' ' + unitOf(it)}</td><td ${td}>${r.tol ?? ''}</td>
+        <td ${tdc(r.na ? '#555' : r.pass === false ? '#b91c1c' : '#0a7a3d')}>${r.na ? 'N/A' : r.pass === null ? '' : r.pass ? 'OK' : 'FALHA'}</td></tr>`; }).join('')}</table>`;
+    } else if (ev.rows.length) {
+      det += `<table style="border-collapse:collapse;width:100%;margin-top:4px">${ev.rows.map(r => `<tr><td ${td}>${esc(r.label)}</td><td ${td}>${esc(r.check || 'Pendente')}</td></tr>`).join('')}</table>`;
+    }
+    if (d.obs) det += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
+    if (d.act) det += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
+    if (d.link) det += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+  });
+  return `<html><head><meta charset="utf-8"><title>QA ${FREQ[s.freq]} ${s.machine} ${s.date}</title></head><body style="font-family:Arial,sans-serif;color:#111">
+  <h1 style="font-size:15pt;margin:0">${esc(S.cfg.inst)}</h1>
+  <h2 style="font-size:13pt;margin:4px 0 10px">Relatório de Controle de Qualidade — ${FREQ[s.freq]} · AAPM PG 8.b / TG-198</h2>
+  <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>Data</th><td ${td}>${brDate(s.date)}</td></tr>
+  <tr><th ${th}>Físico(s)</th><td ${td}>${splitFis(s.physicist).map(esc).join(' · ')}</td><th ${th}>Situação</th><td ${td}>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td></tr>
+  <tr><th ${th}>Resumo</th><td ${td} colspan="3">${sm.done}/${sm.total} itens concluídos · ${sm.ok} aprovados · <b style="color:#b91c1c">${sm.fail} reprovados</b></td></tr></table>
+  <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Item</th><th ${th}>Teste</th><th ${th}>Grupo</th><th ${th}>Maior desvio</th><th ${th}>Status</th></tr>
+  ${sm.list.map(it => { const ev = evaluateItem(it, mac, S.items[it.id]); return `<tr><td ${td}>${it.id}</td><td ${td}>${esc(it.n)}</td><td ${td}>${esc(it.g)}</td><td ${td}>${ev.metric === null ? '' : fmt(ev.metric) + ' ' + unitOf(it)}</td><td ${tdc(col(ev.status))}>${STATUS_TXT[ev.status]}</td></tr>`; }).join('')}</table>
+  <h2 style="font-size:12pt;margin-top:18px">Detalhamento</h2>${det}
+  <table style="width:100%;margin-top:40px"><tr>${splitFis(s.physicist).map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
+  <td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>Revisão / Supervisão</td></tr></table>
+  <p style="font-size:7.5pt;color:#666;margin-top:20px">Gerado em ${new Date().toLocaleString('pt-BR')} · ID da sessão ${s.id}</p></body></html>`;
+}
+async function makeReport() {
+  const html = reportHTML();
+  if (IS_GAS) {
+    const name = `QA_${FREQ[S.sess.freq]}_${S.sess.machine}_${S.sess.date}`.replace(/[^\w\-À-ú]+/g, '_');
+    const url = await call(API.savePdf(html, name, S.sess.id), 'Falha ao gerar PDF');
+    S.sess.report = url; toast('PDF salvo no Drive'); window.open(url, '_blank'); render();
+  } else {
+    const ov = document.createElement('div'); ov.className = 'modal rep';
+    ov.innerHTML = `<div class="box"><div class="row"><button class="pri" data-p>Imprimir / salvar PDF</button><button data-c>Fechar</button></div><iframe></iframe></div>`;
+    document.body.appendChild(ov);
+    const fr = ov.querySelector('iframe'); fr.srcdoc = html;
+    ov.querySelector('[data-c]').onclick = () => ov.remove();
+    ov.querySelector('[data-p]').onclick = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Impressão bloqueada nesta visualização — abra o Index.html no navegador', true); } };
+  }
+}
+
+/* -------------------------------- boot -------------------------------- */
+async function boot() {
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => nav(b.dataset.v === 'session' && !S.sess ? 'home' : b.dataset.v));
+  S.cfg = Object.assign({}, DEFAULT_CFG, await call(API.getConfig()) || {});
+  $('#mode').textContent = IS_GAS ? 'Google Sheets' : 'Modo local (navegador)';
+  render();
+}
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+boot();
