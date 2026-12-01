@@ -10,7 +10,8 @@ const DEFAULT_CFG = {
   machines: [{ name: 'Linac 1', model: '', cls: 1, photons: ['6X', '10X', '6FFF', '10FFF'], electrons: ['6 MeV', '9 MeV', '12 MeV', '15 MeV', '18 MeV'] }],
   physicists: [],
   ap: {},
-  groups: [['M-DOS-01', 'M-DOS-02']]
+  groups: [['M-DOS-01', 'M-DOS-02', 'M-DOS-05'], ['A-DOS-13', 'A-DOS-14'], ['A-MEC-02', 'A-MEC-03', 'A-MEC-04']],
+  gv: 2
 };
 
 const gas = name => (...args) => new Promise((res, rej) =>
@@ -57,6 +58,8 @@ const LocalAPI = {
     LS.set('qa_flat', LS.get('qa_flat', []).filter(r => r[0] !== id)); return true;
   },
   async savePdf() { return null; },
+  async uploadEvidence() { throw new Error('envio de arquivos só na versão Google'); },
+  async sessionFolder() { return null; },
   async exportAll() {
     const out = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('qa_')) out[k] = JSON.parse(localStorage.getItem(k)); } } catch (e) { Object.assign(out, MEM); }
     return out;
@@ -68,5 +71,6 @@ const API = IS_GAS ? {
   getConfig: gas('getConfig'), saveConfig: gas('saveConfig'), listSessions: gas('listSessions'),
   upsertSession: gas('upsertSession'), getSession: gas('getSession'), saveItem: gas('saveItem'),
   getItemHistory: gas('getItemHistory'), deleteSession: gas('deleteSession'), savePdf: gas('savePdf'),
+  uploadEvidence: gas('uploadEvidence'), sessionFolder: gas('sessionFolder'),
   exportAll: null, importAll: null
 } : LocalAPI;

@@ -16,7 +16,7 @@ No editor do Apps Script:
 ## 3. Preparar o banco
 1. Volte à planilha e recarregue a página. Aparece o menu **QA TG-198**.
 2. Clique em **QA TG-198 → 1. Preparar banco de dados** e autorize o acesso (Planilhas e Drive).
-   Isso cria as abas `Config`, `Sessoes`, `Itens` e `Resultados`, além da pasta **"QA TG-198 — Relatórios"** no Drive.
+   Isso cria as abas `Config`, `Sessoes`, `Itens` e `Resultados`, além da pasta **"QA TG-198 — Relatórios"** no Drive. Dentro dela, o app organiza sozinho as pastas por ano, máquina e periodicidade.
 
 ## 4. Publicar o app
 1. No Apps Script: **Implantar → Nova implantação → tipo: App da Web**.
@@ -44,3 +44,7 @@ Não edite as abas `Itens` e `Config` à mão. As abas `Sessoes` e `Resultados` 
 ## Modo local
 O mesmo `Index.html`, aberto direto no navegador, funciona sozinho e salva os dados no próprio navegador.
 Use para testes. Em Configurações há exportação e importação de backup em JSON.
+
+## Ao atualizar o app
+Substitua os arquivos alterados (veja no histórico do GitHub quais mudaram) e crie uma **nova versão** em
+**Implantar → Gerenciar implantações → ✏️ → Nova versão**. Novas colunas nas abas são criadas automaticamente.

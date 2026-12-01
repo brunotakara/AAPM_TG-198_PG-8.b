@@ -86,7 +86,7 @@ const PROC = {
     [PG, 'Exige no mínimo anualmente (jaws e MLC) e após qualquer serviço em espelho, lâmpada ou cabeçote; com mais frequência se a luz for muito usada clinicamente ou em outros testes. O físico médico responsável pode adotar limite mais apertado que 2 mm.']
   ],
   'M-MEC-02': [
-    [TG, 'Primeiro determine o isocentro mecânico: walk-out do retículo (crosshair) sagital com gantry ±45°, ajustando a altura da mesa, ou front pointer. Nivele o colimador (nível ou marcas a ~130 cm). Com todos os eixos em zero, alinhe uma ferramenta de lasers ao retículo e verifique cada laser. Verifique também fora do plano do isocentro, onde ficam as marcas de pele. Em SRS/SBRT com lasers como setup primário, use Winston-Lutz.'],
+    [TG, 'Primeiro determine o isocentro mecânico pelo walk-out do retículo (crosshair) sagital (walk-out = deslocamento da projeção do retículo sobre uma superfície enquanto o gantry gira ±45°): ajuste a altura da mesa até a projeção não se mover; ou use o front pointer. Nivele o colimador (nível ou marcas a ~130 cm). Com todos os eixos em zero, alinhe uma ferramenta de lasers ao retículo e verifique cada laser. Verifique também fora do plano do isocentro, onde ficam as marcas de pele. Em SRS/SBRT com lasers como setup primário, use Winston-Lutz.'],
     [PG, 'O físico médico responsável pode monitorar a avaliação diária (limite mais apertado, de 1 mm) ou avaliar independentemente o sistema de posicionamento com 1 mm.']
   ],
   'M-MEC-03': [
@@ -98,7 +98,7 @@ const PROC = {
   ],
   'M-MEC-05': [
     [TG, 'Com campo 10x10 e papel milimetrado/template a 100 cm, registre a projeção do centro do retículo (crosshair) nos ângulos de colimador 0°, 90° e 270°. O resultado é o raio do menor círculo que contém todas as projeções (≤1 mm).'],
-    [PG, 'Teste se o retículo (crosshair) marca o eixo central no paciente, se o ODI for usado no setup ou se o retículo servir de referência no QA. O walk-out deve ser menor que 2 mm, de modo que o retículo fique sempre a até 1 mm do eixo de rotação do colimador.']
+    [PG, 'Teste se o retículo (crosshair) marca o eixo central no paciente, se o ODI for usado no setup ou se o retículo servir de referência no QA. O walk-out (deslocamento da projeção do retículo ao girar o colimador) deve ser menor que 2 mm, de modo que o retículo fique sempre a até 1 mm do eixo de rotação do colimador.']
   ],
   'M-MEC-06': [
     [TG, 'Longitudinal e lateral: papel milimetrado/régua a 100 cm alinhado ao retículo (crosshair); desloque a mesa uma distância conhecida (ex.: 15 cm) e compare com o display. Vertical: use ODI e front pointer, subindo e descendo ±10 cm. Rotação: escala mecânica do piso a ±90° ou, se não for confiável, alinhe o retículo sagital ao deslocamento longitudinal da mesa. Inclua um teste absoluto (ex.: leitura vertical a 100 cm de DFS no tampo).'],

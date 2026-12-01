@@ -179,14 +179,70 @@ function reportFolder_() {
   return f;
 }
 
+/* Pasta da sessão no Drive:
+   Relatórios / Ano / Máquina / Testes Diários / 01 - Janeiro / 05 de Janeiro
+                              / Testes Semanais / Semana 04 - (22/01 - 28/01)
+                              / Testes Mensais   (arquivos direto, com prefixo do mês)
+                              / Teste Anual      (arquivos direto, com prefixo da data da etapa) */
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+function pad2_(n) { return ('0' + n).slice(-2); }
+function folderOf_(parent, name) {
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function session_(sid) {
+  const s = listSessions().filter(x => x.id === sid)[0];
+  if (!s) throw new Error('Sessão não encontrada');
+  return s;
+}
+function weekOf_(y, m, d) {
+  const doy = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5) + 1;
+  const w = Math.floor((doy - 1) / 7) + 1;
+  const st = new Date(Date.UTC(y, 0, 1 + 7 * (w - 1)));
+  let en = new Date(Date.UTC(y, 0, 7 * w));
+  if (en.getUTCFullYear() > y) en = new Date(Date.UTC(y, 11, 31));
+  const f = x => pad2_(x.getUTCDate()) + '/' + pad2_(x.getUTCMonth() + 1);
+  return 'Semana ' + pad2_(w) + ' - (' + f(st) + ' - ' + f(en) + ')';
+}
+function place_(s) {
+  const p = String(s.date).split('-').map(Number), y = p[0], m = p[1], d = p[2];
+  const mac = folderOf_(folderOf_(reportFolder_(), String(y)), s.machine || 'Máquina');
+  const mes = MESES[m - 1], mm = pad2_(m), dd = pad2_(d);
+  if (s.freq === 'D') {
+    const base = dd + ' de ' + mes;
+    return { folder: folderOf_(folderOf_(folderOf_(mac, 'Testes Diários'), mm + ' - ' + mes), base), prefix: '', report: 'Relatório - ' + base, amend: 'Releituras - ' + base };
+  }
+  if (s.freq === 'S') {
+    const base = weekOf_(y, m, d);
+    return { folder: folderOf_(folderOf_(mac, 'Testes Semanais'), base), prefix: '', report: 'Relatório - ' + base, amend: 'Releituras - ' + base };
+  }
+  if (s.freq === 'M') {
+    const base = mm + ' - ' + mes;
+    return { folder: folderOf_(mac, 'Testes Mensais'), prefix: base + ' - ', report: base + ' - Relatório Mensal', amend: base + ' - Releituras' };
+  }
+  const base = dd + '-' + mm + '-' + y;
+  return { folder: folderOf_(mac, 'Teste Anual'), prefix: base + ' - ', report: 'Relatório Anual - ' + base, amend: 'Releituras Anual - ' + base };
+}
+
+function sessionFolder(sid) { return place_(session_(sid)).folder.getUrl(); }
+
 function savePdf(html, name, sid, field) {
   field = field === 'amendReport' ? 'amendReport' : 'report';
-  const blob = Utilities.newBlob(html, 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf');
-  const file = reportFolder_().createFile(blob);
-  const url = file.getUrl();
-  if (sid) {
-    const s = listSessions().filter(x => x.id === sid)[0];
-    if (s) { s[field] = url; upsertSession(s); }
-  }
+  let folder = reportFolder_(), fname = name;
+  let s = null;
+  if (sid) { s = session_(sid); const pl = place_(s); folder = pl.folder; fname = field === 'report' ? pl.report : pl.amend; }
+  // regerar o relatório substitui a versão anterior (a antiga vai para a lixeira)
+  const old = folder.getFilesByName(fname + '.pdf');
+  while (old.hasNext()) old.next().setTrashed(true);
+  const blob = Utilities.newBlob(html, 'text/html', fname + '.html').getAs('application/pdf').setName(fname + '.pdf');
+  const url = folder.createFile(blob).getUrl();
+  if (s) { s[field] = url; upsertSession(s); }
   return url;
+}
+
+function uploadEvidence(sid, itemId, tag, name, mime, b64) {
+  const pl = place_(session_(sid));
+  const fname = pl.prefix + itemId + (tag ? ' - ' + tag : '') + ' - ' + name;
+  const file = pl.folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime || 'application/octet-stream', fname));
+  return { id: file.getId(), name: name, url: file.getUrl() };
 }

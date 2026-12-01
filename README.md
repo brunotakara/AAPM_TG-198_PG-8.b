@@ -24,7 +24,19 @@ Todo o histórico fica guardado numa Planilha Google.
 - **Testes feitos em conjunto** (ex.: output mensal + câmara monitora de backup) abrem na mesma página. Os grupos são configuráveis.
 - **Releituras**: um item reprovado pode ser marcado como "será refeito". Depois, pela sessão (ou pela tabela "Último QA concluído" no Início), registra-se a remedição, só das linhas reprovadas, e gera-se um relatório de releituras separado. O original fica preservado no histórico.
 - **Baselines** pré-preenchidos com o último registro da máquina. **Gráficos de tendência** com faixa de tolerância.
-- **Relatório PDF** por sessão, salvo no Google Drive, com assinatura de cada físico responsável.
+- **Relatório PDF** por sessão, salvo no Google Drive, com assinatura de cada físico responsável e links para as evidências.
+- **Evidências (upload)**: arquivos anexados em cada teste vão para a pasta da sessão no Drive e aparecem como link no app e no relatório.
+- **Organização no Drive**:
+  ```
+  QA TG-198 — Relatórios/
+    2026/
+      TB/
+        Testes Diários/01 - Janeiro/05 de Janeiro/        (relatório + evidências do dia)
+        Testes Semanais/Semana 04 - (22/01 - 28/01)/      (semanas contadas a partir de 01/01; semana sem teste não gera pasta)
+        Testes Mensais/                                   (03 - Março - Relatório Mensal.pdf, evidências com prefixo do mês)
+        Teste Anual/                                      (relatório de cada etapa e releituras, com prefixo da data)
+  ```
+- **Convenção de sinal** destacada nos testes de borda de campo, jaws e indicadores de ângulo.
 - **Base pronta para BI**: a aba `Resultados` tem uma linha por medida, com a coluna `releitura` identificando as remedições (fonte para o Looker Studio).
 
 ## Estrutura

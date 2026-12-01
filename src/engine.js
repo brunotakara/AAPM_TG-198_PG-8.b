@@ -117,7 +117,7 @@ function expandRows(item, machine) {
   if (typeof m.rows === 'string') {
     rows = energiesOf(machine, m.rows).map(e => ({ key: e, label: e, group: '', sub: e, tol: pickTol(m.tol) }));
   } else if (Array.isArray(m.rows)) {
-    rows = m.rows.map(asObj).map(r => ({ key: r.g ? r.g + ' | ' + r.l : r.l, label: r.l, group: r.g || '', sub: r.l, tol: pickTol(r.tol ?? m.tol), def: r.def }));
+    rows = m.rows.map(asObj).map(r => ({ key: r.k || (r.g ? r.g + ' | ' + r.l : r.l), label: r.l, group: r.g || '', sub: r.l, tol: pickTol(r.tol ?? m.tol), def: r.def }));
   } else if (m.rows && m.rows.by) {
     const groups = Array.isArray(m.rows.by) ? m.rows.by : energiesOf(machine, m.rows.by);
     groups.forEach(gr => m.rows.sub.map(asObj).forEach(s => rows.push({

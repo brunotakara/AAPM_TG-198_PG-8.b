@@ -55,6 +55,9 @@ a.reflink{color:#1d4ed8;text-decoration:underline;text-decoration-thickness:1px;
 .xref{font:inherit;font-weight:700;color:#1d4ed8;background:#dbe7fc;border:1px dashed #7aa2ee;border-radius:4px;padding:0 4px;cursor:pointer}
 .xpop{position:absolute;z-index:40;background:#fff;border:1px solid #c7d0db;border-radius:8px;box-shadow:0 8px 24px #0f2a4a33;padding:10px 12px;max-width:340px;font-size:13px;display:flex;flex-direction:column;gap:6px}
 .xpop button{align-self:flex-start;padding:5px 11px}
+.sign{background:#fff3e6;border:1px solid #f3c08f;border-left:4px solid #c2410c;color:#7c2d12;border-radius:8px;padding:8px 12px;margin:4px 0 10px;font-size:13.5px}.sign>b:first-child{color:#c2410c}
+.evid{margin:4px 0 8px}.evid .lbl{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px}.evid .files{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip.file a{color:#1e3a6e;text-decoration:underline;max-width:260px;overflow:hidden;text-overflow:ellipsis}.btn.up{margin:2px 0 6px}
 .proc{background:#eef4fd;border:1px solid #cfdef5;border-left:4px solid #5b8def;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13.5px;line-height:1.5}
 .proc .ph{font-weight:700;color:#1f3b63;margin-bottom:4px}.proc p{margin:6px 0}.proc .pref{display:inline-block;font:600 11px/1.6 system-ui,sans-serif;background:#d6e4fb;color:#1d4ed8;border-radius:4px;padding:0 6px;margin-right:4px;white-space:nowrap}
 #sum{margin-top:8px;display:flex;gap:10px;align-items:center}
@@ -134,7 +137,7 @@ const CATALOG = [
       fields: [{ k: 'med', l: 'Lido (mm)' }, { k: 'ref', l: 'Esperado (mm)', ref: 1, def: 1000 }] } },
   { id: 'D-MEC-03', f: 'D', g: 'Mecânico', n: 'Indicador do tamanho do colimador (jaws)',
     refs: ['TG-198', 'PG 8.b M3'], lim: '±2 / ±2 / ±1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: '',
-    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '20x20'], tol: [2, 2, 1], unit: 'mm' } },
+    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '20x20'], tol: [2, 2, 1], unit: 'mm', sign: '<b>(+)</b> campo medido <b>maior</b> que o nominal (borda para fora) · <b>(−)</b> campo medido <b>menor</b> que o nominal (borda para dentro). O sinal sai automaticamente de Medido − Nominal.' } },
   { id: 'D-SEG-01', f: 'D', g: 'Segurança', n: 'Intertravamento da porta',
     refs: ['PG 8.b S1', 'TG-198 (S1 eqv)'], lim: 'Verificar funcionamento', ap: true, hsl: 'Sim', m: { k: 'check' } },
   { id: 'D-SEG-02', f: 'D', g: 'Segurança', n: 'Segurança no fechamento da porta',
@@ -181,30 +184,33 @@ const CATALOG = [
     m: { k: 'grid', calc: 'pct', rows: 'P', tol: 2, fields: [{ k: 'med', l: 'Leitura dinâmica' }, { k: 'ref', l: 'Leitura campo aberto' }] } },
   { id: 'M-MEC-01', f: 'M', g: 'Mecânico', n: 'Coincidência campo de luz × radiação (simétrico e assimétrico)',
     refs: ['TG-198', 'PG 8.b M5 (anual)'], lim: '±2 mm por jaw', ap: true, hsl: 'Sim',
-    m: { k: 'grid', calc: 'dev', rows: ['Sim. X1', 'Sim. X2', 'Sim. Y1', 'Sim. Y2', 'Assim. X1', 'Assim. X2', 'Assim. Y1', 'Assim. Y2'], tol: 2, unit: 'mm' } },
+    m: { k: 'grid', calc: 'dev', rows: ['Sim. X1', 'Sim. X2', 'Sim. Y1', 'Sim. Y2', 'Assim. X1', 'Assim. X2', 'Assim. Y1', 'Assim. Y2'], tol: 2, unit: 'mm',
+      sign: 'Digite, para cada jaw, a distância da borda do campo luminoso até a borda do campo de radiação (50%): <b>(+)</b> borda da luz <b>para fora</b> (campo luminoso maior que o de radiação) · <b>(−)</b> borda da luz <b>para dentro</b> (campo luminoso menor).' } },
   { id: 'M-MEC-02', f: 'M', g: 'Mecânico', n: 'Lasers',
     refs: ['TG-198'], lim: '±2 / ±1 / ≤1 mm (nIMRT / IMRT / SRS)', ap: true, hsl: 'Não',
     m: { k: 'grid', calc: 'dev', rows: ROWS_LASER, tol: [2, 1, 1], unit: 'mm' } },
   { id: 'M-MEC-03', f: 'M', g: 'Mecânico', n: 'Indicadores de ângulo do gantry / colimador',
     refs: ['TG-198', 'PG 8.b M6 (0,5°)'], lim: '±1° (PG 8.b: 0,5°)', ap: true, hsl: 'Sim',
     m: { k: 'grid', calc: 'diff', rows: ['Gantry 0°', 'Gantry 90°', 'Gantry 180°', 'Gantry 270°', 'Colimador 0°', 'Colimador 90°', 'Colimador 270°'], tol: 1, unit: '°',
-      fields: [{ k: 'med', l: 'Indicado (°)' }, { k: 'ref', l: 'Medido nível (°)' }] } },
+      fields: [{ k: 'ref', l: 'Referência: Medido no nível (°)' }, { k: 'med', l: 'Indicado no display (°)' }],
+      sign: 'O nível (calibrado) é a referência. Resultado = Indicado no display − Medido no nível: <b>(+)</b> o display indica um ângulo <b>maior</b> que o real · <b>(−)</b> indica <b>menor</b>.' } },
   { id: 'M-MEC-04', f: 'M', g: 'Mecânico', n: 'Graticulado físico (graticulado de filme portal)',
     refs: ['PG 8.b M7'], lim: '2 mm', ap: true, hsl: '',
     m: { k: 'grid', calc: 'dev', rows: ['Eixo X', 'Eixo Y'], tol: 2, unit: 'mm' } },
   { id: 'M-MEC-05', f: 'M', g: 'Mecânico', n: 'Centralização do retículo (crosshair)',
     refs: ['PG 8.b M8', 'TG-198'], lim: '≤1 mm', ap: true, hsl: 'Sim',
-    m: { k: 'grid', calc: 'dev', rows: ['Walk-out (rotação do colimador)'], tol: 1, unit: 'mm' } },
+    m: { k: 'grid', calc: 'dev', rows: [{ k: 'Walk-out (rotação do colimador)', l: 'Walk-out do retículo (deslocamento máximo da projeção ao girar o colimador)' }], tol: 1, unit: 'mm' } },
   { id: 'M-MEC-06', f: 'M', g: 'Mecânico', n: 'Indicador da posição da mesa (absoluto e relativo)',
     refs: ['TG-198', 'PG 8.b M9', 'PG 8.b M10'], lim: '±2mm/±1° · ±2mm/±1° · ±1mm/±0,5° (PG 8.b rel.: 1 mm em 10 cm, 0,5° em 3°)', ap: true, hsl: '',
     m: { k: 'grid', calc: 'diff', rows: ROWS_MESA, tol: 2, fields: [{ k: 'med', l: 'Lido' }, { k: 'ref', l: 'Esperado' }] } },
   { id: 'M-MEC-07', f: 'M', g: 'Mecânico', n: 'Indicador da posição do jaw (simétrico)',
     refs: ['TG-198'], lim: '±2 mm por jaw', ap: true, hsl: 'Sim',
-    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '15x15', '20x20', '25x25'], tol: 2, unit: 'mm' } },
+    m: { k: 'grid', calc: 'fs', rows: ['5x5', '10x10', '15x15', '20x20', '25x25'], tol: 2, unit: 'mm', sign: '<b>(+)</b> campo medido <b>maior</b> que o nominal (borda para fora) · <b>(−)</b> campo medido <b>menor</b> que o nominal (borda para dentro). O sinal sai automaticamente de Medido − Nominal.' } },
   { id: 'M-MEC-08', f: 'M', g: 'Mecânico', n: 'Indicador da posição do jaw (assimétrico)',
     refs: ['TG-198'], lim: '±2 mm, ou 1 mm por jaw para match no eixo central', ap: true, hsl: 'Não',
     m: { k: 'grid', calc: 'diff', rows: ['X1 = 0', 'X2 = 0', 'Y1 = 0', 'Y2 = 0', 'X1 = 10 cm', 'X2 = 10 cm', 'Y1 = 10 cm', 'Y2 = 10 cm'], tol: 1, unit: 'mm',
-      fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Nominal (mm)' }] } },
+      fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Nominal (mm)' }],
+      sign: 'Posições em mm a partir do eixo central. Resultado = Medido − Nominal: <b>(+)</b> borda do jaw <b>para fora</b> (mais longe do eixo central que o nominal) · <b>(−)</b> borda <b>para dentro</b>.' } },
   { id: 'M-MEC-09', f: 'M', g: 'Mecânico', n: 'Travamento das cunhas e da bandeja de blocos',
     refs: ['TG-198'], lim: 'Verificar funcionamento', ap: true, hsl: 'Não', m: { k: 'check' } },
   { id: 'M-MEC-10', f: 'M', g: 'Mecânico', n: 'Acessórios — bandeja',
@@ -310,7 +316,8 @@ const CATALOG = [
     m: { k: 'grid', calc: 'pct', rows: ['Acessório 1', 'Acessório 2'], tol: 2, fields: [{ k: 'med', l: 'Medido' }, { k: 'ref', l: 'Baseline', ref: 1 }] } },
   { id: 'A-MEC-01', f: 'A', g: 'Mecânico', n: 'Posição dos jaws vs. ângulo do gantry',
     refs: ['PG 8.b M4'], lim: 'Nas especificações', ap: true, hsl: '',
-    m: { k: 'grid', calc: 'dev', rows: { by: ['G 0°', 'G 90°', 'G 180°', 'G 270°'], sub: ROWS_JAW }, tol: 1, unit: 'mm', hint: 'Ajuste a tolerância conforme a especificação do fabricante.' } },
+    m: { k: 'grid', calc: 'dev', rows: { by: ['G 0°', 'G 90°', 'G 180°', 'G 270°'], sub: ROWS_JAW }, tol: 1, unit: 'mm', hint: 'Ajuste a tolerância conforme a especificação do fabricante.',
+      sign: 'Desvio da borda de cada jaw em relação à posição com gantry 0°: <b>(+)</b> borda <b>para fora</b> (campo maior) · <b>(−)</b> borda <b>para dentro</b> (campo menor).' } },
   { id: 'A-MEC-02', f: 'A', g: 'Mecânico', n: 'Isocentro de rotação do colimador',
     refs: ['TG-198', 'PG 8.b M11'], lim: '±1 mm da baseline', ap: true, hsl: '',
     m: { k: 'grid', calc: 'iso', rows: ROWS_ISO_C, tol: 1, unit: 'mm' } },
@@ -337,7 +344,8 @@ const CATALOG = [
       fields: [{ k: 'med', l: 'Medido (mm)' }, { k: 'ref', l: 'Baseline (mm)', ref: 1 }] } },
   { id: 'A-MEC-10', f: 'A', g: 'Mecânico', n: 'Ângulo da mesa',
     refs: ['TG-198'], lim: '±1° / ±1° / ±0,5°', ap: true, hsl: '',
-    m: { k: 'grid', calc: 'diff', rows: ['0°', '45°', '90°', '270°', '315°'], tol: [1, 1, 0.5], unit: '°', fields: [{ k: 'med', l: 'Indicado (°)' }, { k: 'ref', l: 'Medido (°)' }] } },
+    m: { k: 'grid', calc: 'diff', rows: ['0°', '45°', '90°', '270°', '315°'], tol: [1, 1, 0.5], unit: '°', fields: [{ k: 'ref', l: 'Referência: Medido (°)' }, { k: 'med', l: 'Indicado no display (°)' }],
+      sign: 'Resultado = Indicado no display − Medido: <b>(+)</b> o display indica um ângulo <b>maior</b> que o real · <b>(−)</b> indica <b>menor</b>.' } },
   { id: 'A-MEC-11', f: 'A', g: 'Mecânico', n: 'Deslocamento máximo da mesa em todas as direções',
     refs: ['TG-198'], lim: '±2 mm', ap: true, hsl: '',
     m: { k: 'grid', calc: 'diff', rows: ['Vertical +', 'Vertical −', 'Longitudinal +', 'Longitudinal −', 'Lateral +', 'Lateral −'], tol: 2, unit: 'mm',
@@ -483,7 +491,7 @@ const PROC = {
     [PG, 'Exige no mínimo anualmente (jaws e MLC) e após qualquer serviço em espelho, lâmpada ou cabeçote; com mais frequência se a luz for muito usada clinicamente ou em outros testes. O físico médico responsável pode adotar limite mais apertado que 2 mm.']
   ],
   'M-MEC-02': [
-    [TG, 'Primeiro determine o isocentro mecânico: walk-out do retículo (crosshair) sagital com gantry ±45°, ajustando a altura da mesa, ou front pointer. Nivele o colimador (nível ou marcas a ~130 cm). Com todos os eixos em zero, alinhe uma ferramenta de lasers ao retículo e verifique cada laser. Verifique também fora do plano do isocentro, onde ficam as marcas de pele. Em SRS/SBRT com lasers como setup primário, use Winston-Lutz.'],
+    [TG, 'Primeiro determine o isocentro mecânico pelo walk-out do retículo (crosshair) sagital (walk-out = deslocamento da projeção do retículo sobre uma superfície enquanto o gantry gira ±45°): ajuste a altura da mesa até a projeção não se mover; ou use o front pointer. Nivele o colimador (nível ou marcas a ~130 cm). Com todos os eixos em zero, alinhe uma ferramenta de lasers ao retículo e verifique cada laser. Verifique também fora do plano do isocentro, onde ficam as marcas de pele. Em SRS/SBRT com lasers como setup primário, use Winston-Lutz.'],
     [PG, 'O físico médico responsável pode monitorar a avaliação diária (limite mais apertado, de 1 mm) ou avaliar independentemente o sistema de posicionamento com 1 mm.']
   ],
   'M-MEC-03': [
@@ -495,7 +503,7 @@ const PROC = {
   ],
   'M-MEC-05': [
     [TG, 'Com campo 10x10 e papel milimetrado/template a 100 cm, registre a projeção do centro do retículo (crosshair) nos ângulos de colimador 0°, 90° e 270°. O resultado é o raio do menor círculo que contém todas as projeções (≤1 mm).'],
-    [PG, 'Teste se o retículo (crosshair) marca o eixo central no paciente, se o ODI for usado no setup ou se o retículo servir de referência no QA. O walk-out deve ser menor que 2 mm, de modo que o retículo fique sempre a até 1 mm do eixo de rotação do colimador.']
+    [PG, 'Teste se o retículo (crosshair) marca o eixo central no paciente, se o ODI for usado no setup ou se o retículo servir de referência no QA. O walk-out (deslocamento da projeção do retículo ao girar o colimador) deve ser menor que 2 mm, de modo que o retículo fique sempre a até 1 mm do eixo de rotação do colimador.']
   ],
   'M-MEC-06': [
     [TG, 'Longitudinal e lateral: papel milimetrado/régua a 100 cm alinhado ao retículo (crosshair); desloque a mesa uma distância conhecida (ex.: 15 cm) e compare com o display. Vertical: use ODI e front pointer, subindo e descendo ±10 cm. Rotação: escala mecânica do piso a ±90° ou, se não for confiável, alinhe o retículo sagital ao deslocamento longitudinal da mesa. Inclua um teste absoluto (ex.: leitura vertical a 100 cm de DFS no tampo).'],
@@ -819,7 +827,7 @@ function expandRows(item, machine) {
   if (typeof m.rows === 'string') {
     rows = energiesOf(machine, m.rows).map(e => ({ key: e, label: e, group: '', sub: e, tol: pickTol(m.tol) }));
   } else if (Array.isArray(m.rows)) {
-    rows = m.rows.map(asObj).map(r => ({ key: r.g ? r.g + ' | ' + r.l : r.l, label: r.l, group: r.g || '', sub: r.l, tol: pickTol(r.tol ?? m.tol), def: r.def }));
+    rows = m.rows.map(asObj).map(r => ({ key: r.k || (r.g ? r.g + ' | ' + r.l : r.l), label: r.l, group: r.g || '', sub: r.l, tol: pickTol(r.tol ?? m.tol), def: r.def }));
   } else if (m.rows && m.rows.by) {
     const groups = Array.isArray(m.rows.by) ? m.rows.by : energiesOf(machine, m.rows.by);
     groups.forEach(gr => m.rows.sub.map(asObj).forEach(s => rows.push({
@@ -914,7 +922,8 @@ const DEFAULT_CFG = {
   machines: [{ name: 'Linac 1', model: '', cls: 1, photons: ['6X', '10X', '6FFF', '10FFF'], electrons: ['6 MeV', '9 MeV', '12 MeV', '15 MeV', '18 MeV'] }],
   physicists: [],
   ap: {},
-  groups: [['M-DOS-01', 'M-DOS-02']]
+  groups: [['M-DOS-01', 'M-DOS-02', 'M-DOS-05'], ['A-DOS-13', 'A-DOS-14'], ['A-MEC-02', 'A-MEC-03', 'A-MEC-04']],
+  gv: 2
 };
 
 const gas = name => (...args) => new Promise((res, rej) =>
@@ -961,6 +970,8 @@ const LocalAPI = {
     LS.set('qa_flat', LS.get('qa_flat', []).filter(r => r[0] !== id)); return true;
   },
   async savePdf() { return null; },
+  async uploadEvidence() { throw new Error('envio de arquivos só na versão Google'); },
+  async sessionFolder() { return null; },
   async exportAll() {
     const out = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('qa_')) out[k] = JSON.parse(localStorage.getItem(k)); } } catch (e) { Object.assign(out, MEM); }
     return out;
@@ -972,6 +983,7 @@ const API = IS_GAS ? {
   getConfig: gas('getConfig'), saveConfig: gas('saveConfig'), listSessions: gas('listSessions'),
   upsertSession: gas('upsertSession'), getSession: gas('getSession'), saveItem: gas('saveItem'),
   getItemHistory: gas('getItemHistory'), deleteSession: gas('deleteSession'), savePdf: gas('savePdf'),
+  uploadEvidence: gas('uploadEvidence'), sessionFolder: gas('sessionFolder'),
   exportAll: null, importAll: null
 } : LocalAPI;
 
@@ -1104,8 +1116,19 @@ async function openSession(id) {
 }
 
 /* ------------------------------ sessão ----------------------------- */
+/* deixa os testes de um mesmo grupo em sequência (numeração e "próximo" seguem essa ordem) */
+function orderByGroups(list) {
+  const out = [], seen = new Set();
+  list.forEach(it => {
+    if (seen.has(it.id)) return;
+    const g = (S.cfg.groups || []).find(g => g.includes(it.id));
+    const members = g ? list.filter(x => g.includes(x.id)) : [it];
+    members.forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } });
+  });
+  return out;
+}
 function sessionSummary() {
-  const mac = machineOf(S.sess.machine), list = itemsFor(S.sess.freq, mac);
+  const mac = machineOf(S.sess.machine), list = orderByGroups(itemsFor(S.sess.freq, mac));
   const ev = list.map(it => evaluateItem(it, mac, S.items[it.id]).status);
   const ef = list.map(it => effStatus(it, mac, S.items[it.id]));
   const amends = list.filter(it => ((S.items[it.id] || {}).amends || []).length);
@@ -1127,6 +1150,7 @@ function vSession() {
       ${fin ? `<button id="reopen">Reabrir para edição</button>` : `<button class="pri" id="finish">Finalizar sessão</button>`}
       <button id="rep">Gerar relatório</button>
       ${S.sess.report ? `<a class="btn" target="_blank" href="${esc(S.sess.report)}">Abrir PDF no Drive</a>` : ''}
+      ${IS_GAS ? '<button id="folder">Pasta da sessão no Drive</button>' : ''}
       ${sm.amends.length ? `<button id="repAm">Gerar relatório de releituras</button>` : ''}
       ${S.sess.amendReport ? `<a class="btn" target="_blank" href="${esc(S.sess.amendReport)}">PDF das releituras</a>` : ''}
     </div>
@@ -1149,6 +1173,7 @@ function vSession() {
   const ro = $('#reopen'); if (ro) ro.onclick = async () => { S.sess.status = 'rascunho'; await call(API.upsertSession(S.sess)); render(); };
   $('#rep').onclick = () => makeReport();
   const ra = $('#repAm'); if (ra) ra.onclick = () => makeReport(true);
+  const fo = $('#folder'); if (fo) fo.onclick = async () => { const url = await call(API.sessionFolder(S.sess.id), 'Falha ao abrir a pasta'); window.open(url, '_blank'); };
 }
 
 
@@ -1276,7 +1301,7 @@ function buildBody(it, mac, d, ro) {
   const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
   const rows = rowsFor(it, mac, d); d.rows = d.rows || {}; d.shared = d.shared || {};
   let lastG = null;
-  return `${shared.length ? `<div class="form4">${shared.map(f => {
+  return `${it.m.sign ? `<div class="sign"><b>Convenção de sinal:</b> ${it.m.sign}</div>` : ''}${shared.length ? `<div class="form4">${shared.map(f => {
     if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
     return `<label>${esc(f.l)}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
     <div class="scroll"><table class="tbl grid">
@@ -1327,6 +1352,34 @@ function bindBody(root, it, mac, d, o) {
   return upd;
 }
 
+/* --------------------------- evidências (Drive) --------------------------- */
+const filesHtml = files => (files || []).map((f, i) => `<span class="chip file"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a><button type="button" data-fx="${i}" title="Tirar da lista (o arquivo continua no Drive)">×</button></span>`).join('');
+function evidHtml(files, linkHtml) {
+  return `<div class="evid"><span class="lbl">Evidências</span>
+    <div class="files">${filesHtml(files) || '<small class="muted">Nenhum arquivo anexado.</small>'}</div>
+    ${IS_GAS ? '<label class="btn up">Anexar arquivo(s)<input type="file" multiple hidden data-up></label> <small class="muted">Vão para a pasta desta sessão no Drive.</small>' : '<small class="muted">O envio de arquivos funciona na versão Google: eles vão para a pasta da sessão no Drive. No modo local, use o link.</small>'}
+    ${linkHtml}</div>`;
+}
+async function uploadFiles(list, itemId, tag) {
+  const out = [];
+  for (const f of list) {
+    if (f.size > 20 * 1024 * 1024) { toast(`${f.name}: arquivo maior que 20 MB`, true); continue; }
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+    out.push(await call(API.uploadEvidence(S.sess.id, itemId, tag || '', f.name, f.type || 'application/octet-stream', b64), 'Falha no envio de ' + f.name));
+  }
+  return out;
+}
+/* liga anexar/remover arquivos de "box" à lista target.files; after() é chamado depois de cada mudança */
+function bindEvid(box, target, itemId, tag, after) {
+  if (!box) return;
+  const up = box.querySelector('[data-up]');
+  if (up) up.onchange = async () => {
+    const got = await uploadFiles([...up.files], itemId, typeof tag === 'function' ? tag() : tag);
+    if (got.length) { target.files = (target.files || []).concat(got); toast(got.length + ' arquivo(s) enviado(s)'); await after(); }
+  };
+  box.querySelectorAll('[data-fx]').forEach(x => x.onclick = async () => { target.files.splice(+x.dataset.fx, 1); await after(); });
+}
+
 function amendCardHtml(b, mac) {
   const it = b.it, d = b.d, am = d.amends || [];
   const saved = S.items[it.id];
@@ -1342,7 +1395,8 @@ function amendCardHtml(b, mac) {
       <div class="fisw"><span class="lbl">Físico(s) da releitura</span><div class="chips amfis"></div></div></div>
       ${a.only ? `<p class="muted">Mostrando só ${a.only.length === 1 ? 'a linha reprovada' : 'as ' + a.only.length + ' linhas reprovadas'} na medida original. <button type="button" class="link" data-act="amall">Mostrar todas as linhas</button></p>` : ''}
       <div class="ambody">${buildBody(it, mac, a, false)}</div>
-      <div class="form2">${it.m.k === 'grid' ? `<label>Equipamento<input data-amk="equip" value="${esc(a.equip)}"></label>` : ''}<label>Link da evidência<input data-amk="link" value="${esc(a.link)}"></label></div>
+      ${it.m.k === 'grid' ? `<label>Equipamento<input data-amk="equip" value="${esc(a.equip)}"></label>` : ''}
+      ${evidHtml(a.files, `<label>Link externo (opcional)<input data-amk="link" value="${esc(a.link)}"></label>`)}
       <label>Observações<textarea rows="2" data-amk="obs">${esc(a.obs)}</textarea></label>
       <label class="amActW">Ação tomada (obrigatória se a releitura também for reprovada)<textarea rows="2" data-amk="act">${esc(a.act)}</textarea></label>
       <div class="amsum"></div>
@@ -1377,8 +1431,8 @@ function vItem() {
     <section class="card notes">
       <div class="form2">
         ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input data-k="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
-        <label>Link da evidência (arquivo/pasta no Drive)<input data-k="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
       </div>
+      ${evidHtml(d.files, `<label>Link externo (opcional)<input data-k="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>`)}
       <label>Observações<textarea data-k="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
       <label class="actW">Ação tomada (obrigatória se reprovado)<textarea data-k="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
       <label class="inl redoW"><input type="checkbox" data-k="redo" ${d.redo ? 'checked' : ''}> <b>Esta medida será refeita</b> (releitura pendente; registre a nova medida depois, pela sessão)</label>
@@ -1421,6 +1475,10 @@ function vItem() {
       if (a === 'save') { if (await saveBlock(b, mac)) vItemKeep(); return; }
       for (const x of P) if (x.dirty || !S.items[x.it.id]) { if (!(await saveBlock(x, mac))) return; }
       if (a === 'next') openItem(nextIt.id); else { S.view = 'session'; render(); }
+    });
+    bindEvid(root.querySelector('.notes .evid'), d, it.id, '', async () => {
+      if (S.items[it.id]) { S.items[it.id].files = d.files; await persist(b, mac, true); } else setDirty(b);
+      vItemKeep();
     });
     bindAmend(root, b, mac);
     const hist = [...b.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }];
@@ -1497,6 +1555,7 @@ function bindAmend(root, b, mac) {
   const ad = b.amData;
   b.amGetFis = chipInput(ed.querySelector('.amfis'), splitFis(ad.physicist));
   ed.querySelectorAll('[data-amk]').forEach(el => el.oninput = () => { ad[el.dataset.amk] = el.value; });
+  bindEvid(ed.querySelector('.evid'), ad, it.id, () => 'Releitura ' + (b.am + 1), async () => { S.dirty = true; vItemKeep(); });
   bindBody(ed.querySelector('.ambody'), it, mac, ad, {
     sum: ed.querySelector('.amsum'), actW: ed.querySelector('.amActW'), onDirty: () => { S.dirty = true; }
   });
@@ -1635,7 +1694,7 @@ function vCfg() {
     }).filter(m => m.name);
     if (!machines.length) return toast('Cadastre ao menos uma máquina', true);
     const ap = {}; document.querySelectorAll('[data-ap]').forEach(cb => { const it = CATALOG.find(i => i.id === cb.dataset.ap); if (cb.checked !== (it.req ? true : it.ap)) ap[it.id] = cb.checked; });
-    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap, groups: groups.filter(g => g.length >= 2) };
+    S.cfg = { gv: 2, inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap, groups: groups.filter(g => g.length >= 2) };
     await call(API.saveConfig(S.cfg)); toast('Configurações salvas'); render();
   };
   const ex = $('#exp'); if (ex) ex.onclick = async () => {
@@ -1671,7 +1730,8 @@ function detailHtml(it, mac, d) {
   if (d.equip) h += `<p style="font-size:9pt;margin:3px 0">Equipamento: ${esc(d.equip)}</p>`;
   if (d.obs) h += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
   if (d.act) h += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
-  if (d.link) h += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+  if ((d.files || []).length) h += `<p style="font-size:9pt;margin:3px 0">Evidências: ${d.files.map(f => `<a href="${esc(f.url)}">${esc(f.name)}</a>`).join(' · ')}</p>`;
+  if (d.link) h += `<p style="font-size:9pt;margin:3px 0">Link: <a href="${esc(d.link)}">${esc(d.link)}</a></p>`;
   return h;
 }
 const signHtml = names => `<table style="width:100%;margin-top:40px"><tr>${names.map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
@@ -1748,7 +1808,19 @@ async function makeReport(amend) {
 /* -------------------------------- boot -------------------------------- */
 async function boot() {
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => nav(b.dataset.v === 'session' && !S.sess ? 'home' : b.dataset.v));
-  S.cfg = Object.assign({}, DEFAULT_CFG, await call(API.getConfig()) || {});
+  const stored = await call(API.getConfig());
+  S.cfg = Object.assign({}, DEFAULT_CFG, stored || {});
+  // versão 2 dos grupos: acrescenta os grupos sugeridos sem desfazer os do usuário
+  if (stored && (stored.gv || 1) < 2) {
+    const gs = clone(stored.groups || []);
+    DEFAULT_CFG.groups.forEach(dg => {
+      const hit = gs.find(g => g.some(x => dg.includes(x)));
+      if (hit) dg.forEach(x => { if (!hit.includes(x) && !gs.some(g => g.includes(x))) hit.push(x); });
+      else if (!dg.some(x => gs.some(g => g.includes(x)))) gs.push([...dg]);
+    });
+    S.cfg.groups = gs; S.cfg.gv = 2;
+    try { await API.saveConfig(S.cfg); } catch (e) { }
+  }
   $('#mode').textContent = IS_GAS ? 'Google Sheets' : 'Modo local (navegador)';
   render();
 }

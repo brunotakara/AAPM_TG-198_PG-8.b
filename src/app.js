@@ -127,8 +127,19 @@ async function openSession(id) {
 }
 
 /* ------------------------------ sessão ----------------------------- */
+/* deixa os testes de um mesmo grupo em sequência (numeração e "próximo" seguem essa ordem) */
+function orderByGroups(list) {
+  const out = [], seen = new Set();
+  list.forEach(it => {
+    if (seen.has(it.id)) return;
+    const g = (S.cfg.groups || []).find(g => g.includes(it.id));
+    const members = g ? list.filter(x => g.includes(x.id)) : [it];
+    members.forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } });
+  });
+  return out;
+}
 function sessionSummary() {
-  const mac = machineOf(S.sess.machine), list = itemsFor(S.sess.freq, mac);
+  const mac = machineOf(S.sess.machine), list = orderByGroups(itemsFor(S.sess.freq, mac));
   const ev = list.map(it => evaluateItem(it, mac, S.items[it.id]).status);
   const ef = list.map(it => effStatus(it, mac, S.items[it.id]));
   const amends = list.filter(it => ((S.items[it.id] || {}).amends || []).length);
@@ -150,6 +161,7 @@ function vSession() {
       ${fin ? `<button id="reopen">Reabrir para edição</button>` : `<button class="pri" id="finish">Finalizar sessão</button>`}
       <button id="rep">Gerar relatório</button>
       ${S.sess.report ? `<a class="btn" target="_blank" href="${esc(S.sess.report)}">Abrir PDF no Drive</a>` : ''}
+      ${IS_GAS ? '<button id="folder">Pasta da sessão no Drive</button>' : ''}
       ${sm.amends.length ? `<button id="repAm">Gerar relatório de releituras</button>` : ''}
       ${S.sess.amendReport ? `<a class="btn" target="_blank" href="${esc(S.sess.amendReport)}">PDF das releituras</a>` : ''}
     </div>
@@ -172,6 +184,7 @@ function vSession() {
   const ro = $('#reopen'); if (ro) ro.onclick = async () => { S.sess.status = 'rascunho'; await call(API.upsertSession(S.sess)); render(); };
   $('#rep').onclick = () => makeReport();
   const ra = $('#repAm'); if (ra) ra.onclick = () => makeReport(true);
+  const fo = $('#folder'); if (fo) fo.onclick = async () => { const url = await call(API.sessionFolder(S.sess.id), 'Falha ao abrir a pasta'); window.open(url, '_blank'); };
 }
 
 
@@ -299,7 +312,7 @@ function buildBody(it, mac, d, ro) {
   const flds = fieldsOf(it), shared = flds.filter(f => f.share), rowF = flds.filter(f => !f.share);
   const rows = rowsFor(it, mac, d); d.rows = d.rows || {}; d.shared = d.shared || {};
   let lastG = null;
-  return `${shared.length ? `<div class="form4">${shared.map(f => {
+  return `${it.m.sign ? `<div class="sign"><b>Convenção de sinal:</b> ${it.m.sign}</div>` : ''}${shared.length ? `<div class="form4">${shared.map(f => {
     if (f.units && !d.shared[f.k + '_u']) d.shared[f.k + '_u'] = d.shared[f.k] !== undefined && d.shared[f.k] !== '' ? 'kPa' : LS.get('qa_punit', 'mmHg');
     return `<label>${esc(f.l)}<span class="uin"><input inputmode="decimal" data-sh="${f.k}" value="${esc(d.shared[f.k])}" ${ro ? 'disabled' : ''}>${f.units ? `<select data-unit="${f.k}" ${ro ? 'disabled' : ''}>${Object.keys(f.units).map(u => `<option ${d.shared[f.k + '_u'] === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : ''}</span></label>`; }).join('')}</div>` : ''}
     <div class="scroll"><table class="tbl grid">
@@ -350,6 +363,34 @@ function bindBody(root, it, mac, d, o) {
   return upd;
 }
 
+/* --------------------------- evidências (Drive) --------------------------- */
+const filesHtml = files => (files || []).map((f, i) => `<span class="chip file"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a><button type="button" data-fx="${i}" title="Tirar da lista (o arquivo continua no Drive)">×</button></span>`).join('');
+function evidHtml(files, linkHtml) {
+  return `<div class="evid"><span class="lbl">Evidências</span>
+    <div class="files">${filesHtml(files) || '<small class="muted">Nenhum arquivo anexado.</small>'}</div>
+    ${IS_GAS ? '<label class="btn up">Anexar arquivo(s)<input type="file" multiple hidden data-up></label> <small class="muted">Vão para a pasta desta sessão no Drive.</small>' : '<small class="muted">O envio de arquivos funciona na versão Google: eles vão para a pasta da sessão no Drive. No modo local, use o link.</small>'}
+    ${linkHtml}</div>`;
+}
+async function uploadFiles(list, itemId, tag) {
+  const out = [];
+  for (const f of list) {
+    if (f.size > 20 * 1024 * 1024) { toast(`${f.name}: arquivo maior que 20 MB`, true); continue; }
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+    out.push(await call(API.uploadEvidence(S.sess.id, itemId, tag || '', f.name, f.type || 'application/octet-stream', b64), 'Falha no envio de ' + f.name));
+  }
+  return out;
+}
+/* liga anexar/remover arquivos de "box" à lista target.files; after() é chamado depois de cada mudança */
+function bindEvid(box, target, itemId, tag, after) {
+  if (!box) return;
+  const up = box.querySelector('[data-up]');
+  if (up) up.onchange = async () => {
+    const got = await uploadFiles([...up.files], itemId, typeof tag === 'function' ? tag() : tag);
+    if (got.length) { target.files = (target.files || []).concat(got); toast(got.length + ' arquivo(s) enviado(s)'); await after(); }
+  };
+  box.querySelectorAll('[data-fx]').forEach(x => x.onclick = async () => { target.files.splice(+x.dataset.fx, 1); await after(); });
+}
+
 function amendCardHtml(b, mac) {
   const it = b.it, d = b.d, am = d.amends || [];
   const saved = S.items[it.id];
@@ -365,7 +406,8 @@ function amendCardHtml(b, mac) {
       <div class="fisw"><span class="lbl">Físico(s) da releitura</span><div class="chips amfis"></div></div></div>
       ${a.only ? `<p class="muted">Mostrando só ${a.only.length === 1 ? 'a linha reprovada' : 'as ' + a.only.length + ' linhas reprovadas'} na medida original. <button type="button" class="link" data-act="amall">Mostrar todas as linhas</button></p>` : ''}
       <div class="ambody">${buildBody(it, mac, a, false)}</div>
-      <div class="form2">${it.m.k === 'grid' ? `<label>Equipamento<input data-amk="equip" value="${esc(a.equip)}"></label>` : ''}<label>Link da evidência<input data-amk="link" value="${esc(a.link)}"></label></div>
+      ${it.m.k === 'grid' ? `<label>Equipamento<input data-amk="equip" value="${esc(a.equip)}"></label>` : ''}
+      ${evidHtml(a.files, `<label>Link externo (opcional)<input data-amk="link" value="${esc(a.link)}"></label>`)}
       <label>Observações<textarea rows="2" data-amk="obs">${esc(a.obs)}</textarea></label>
       <label class="amActW">Ação tomada (obrigatória se a releitura também for reprovada)<textarea rows="2" data-amk="act">${esc(a.act)}</textarea></label>
       <div class="amsum"></div>
@@ -400,8 +442,8 @@ function vItem() {
     <section class="card notes">
       <div class="form2">
         ${it.m.k === 'grid' ? `<label>Equipamento (câmara, eletrômetro, fantoma)<input data-k="equip" value="${esc(d.equip)}" ${ro ? 'disabled' : ''}></label>` : ''}
-        <label>Link da evidência (arquivo/pasta no Drive)<input data-k="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>
       </div>
+      ${evidHtml(d.files, `<label>Link externo (opcional)<input data-k="link" value="${esc(d.link)}" ${ro ? 'disabled' : ''}></label>`)}
       <label>Observações<textarea data-k="obs" rows="2" ${ro ? 'disabled' : ''}>${esc(d.obs)}</textarea></label>
       <label class="actW">Ação tomada (obrigatória se reprovado)<textarea data-k="act" rows="2" ${ro ? 'disabled' : ''}>${esc(d.act)}</textarea></label>
       <label class="inl redoW"><input type="checkbox" data-k="redo" ${d.redo ? 'checked' : ''}> <b>Esta medida será refeita</b> (releitura pendente; registre a nova medida depois, pela sessão)</label>
@@ -444,6 +486,10 @@ function vItem() {
       if (a === 'save') { if (await saveBlock(b, mac)) vItemKeep(); return; }
       for (const x of P) if (x.dirty || !S.items[x.it.id]) { if (!(await saveBlock(x, mac))) return; }
       if (a === 'next') openItem(nextIt.id); else { S.view = 'session'; render(); }
+    });
+    bindEvid(root.querySelector('.notes .evid'), d, it.id, '', async () => {
+      if (S.items[it.id]) { S.items[it.id].files = d.files; await persist(b, mac, true); } else setDirty(b);
+      vItemKeep();
     });
     bindAmend(root, b, mac);
     const hist = [...b.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }];
@@ -520,6 +566,7 @@ function bindAmend(root, b, mac) {
   const ad = b.amData;
   b.amGetFis = chipInput(ed.querySelector('.amfis'), splitFis(ad.physicist));
   ed.querySelectorAll('[data-amk]').forEach(el => el.oninput = () => { ad[el.dataset.amk] = el.value; });
+  bindEvid(ed.querySelector('.evid'), ad, it.id, () => 'Releitura ' + (b.am + 1), async () => { S.dirty = true; vItemKeep(); });
   bindBody(ed.querySelector('.ambody'), it, mac, ad, {
     sum: ed.querySelector('.amsum'), actW: ed.querySelector('.amActW'), onDirty: () => { S.dirty = true; }
   });
@@ -658,7 +705,7 @@ function vCfg() {
     }).filter(m => m.name);
     if (!machines.length) return toast('Cadastre ao menos uma máquina', true);
     const ap = {}; document.querySelectorAll('[data-ap]').forEach(cb => { const it = CATALOG.find(i => i.id === cb.dataset.ap); if (cb.checked !== (it.req ? true : it.ap)) ap[it.id] = cb.checked; });
-    S.cfg = { inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap, groups: groups.filter(g => g.length >= 2) };
+    S.cfg = { gv: 2, inst: $('#cInst').value, physicists: $('#cFis').value.split('\n').map(x => x.trim()).filter(Boolean), machines, ap, groups: groups.filter(g => g.length >= 2) };
     await call(API.saveConfig(S.cfg)); toast('Configurações salvas'); render();
   };
   const ex = $('#exp'); if (ex) ex.onclick = async () => {
@@ -694,7 +741,8 @@ function detailHtml(it, mac, d) {
   if (d.equip) h += `<p style="font-size:9pt;margin:3px 0">Equipamento: ${esc(d.equip)}</p>`;
   if (d.obs) h += `<p style="font-size:9pt;margin:3px 0">Obs.: ${esc(d.obs)}</p>`;
   if (d.act) h += `<p style="font-size:9pt;margin:3px 0;color:#b91c1c">Ação tomada: ${esc(d.act)}</p>`;
-  if (d.link) h += `<p style="font-size:9pt;margin:3px 0">Evidência: ${esc(d.link)}</p>`;
+  if ((d.files || []).length) h += `<p style="font-size:9pt;margin:3px 0">Evidências: ${d.files.map(f => `<a href="${esc(f.url)}">${esc(f.name)}</a>`).join(' · ')}</p>`;
+  if (d.link) h += `<p style="font-size:9pt;margin:3px 0">Link: <a href="${esc(d.link)}">${esc(d.link)}</a></p>`;
   return h;
 }
 const signHtml = names => `<table style="width:100%;margin-top:40px"><tr>${names.map(n => `<td style="text-align:center;font-size:9pt;padding:18px 6px">_______________________________<br>${esc(n)}<br>Físico(a) responsável</td>`).join('')}
@@ -771,7 +819,19 @@ async function makeReport(amend) {
 /* -------------------------------- boot -------------------------------- */
 async function boot() {
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => nav(b.dataset.v === 'session' && !S.sess ? 'home' : b.dataset.v));
-  S.cfg = Object.assign({}, DEFAULT_CFG, await call(API.getConfig()) || {});
+  const stored = await call(API.getConfig());
+  S.cfg = Object.assign({}, DEFAULT_CFG, stored || {});
+  // versão 2 dos grupos: acrescenta os grupos sugeridos sem desfazer os do usuário
+  if (stored && (stored.gv || 1) < 2) {
+    const gs = clone(stored.groups || []);
+    DEFAULT_CFG.groups.forEach(dg => {
+      const hit = gs.find(g => g.some(x => dg.includes(x)));
+      if (hit) dg.forEach(x => { if (!hit.includes(x) && !gs.some(g => g.includes(x))) hit.push(x); });
+      else if (!dg.some(x => gs.some(g => g.includes(x)))) gs.push([...dg]);
+    });
+    S.cfg.groups = gs; S.cfg.gv = 2;
+    try { await API.saveConfig(S.cfg); } catch (e) { }
+  }
   $('#mode').textContent = IS_GAS ? 'Google Sheets' : 'Modo local (navegador)';
   render();
 }
