@@ -55,6 +55,8 @@ a.reflink{color:#1d4ed8;text-decoration:underline;text-decoration-thickness:1px;
 .xref{font:inherit;font-weight:700;color:#1d4ed8;background:#dbe7fc;border:1px dashed #7aa2ee;border-radius:4px;padding:0 4px;cursor:pointer}
 .xpop{position:absolute;z-index:40;background:#fff;border:1px solid #c7d0db;border-radius:8px;box-shadow:0 8px 24px #0f2a4a33;padding:10px 12px;max-width:340px;font-size:13px;display:flex;flex-direction:column;gap:6px}
 .xpop button{align-self:flex-start;padding:5px 11px}
+.who{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:12px;align-items:start;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.chips.ro{border-color:transparent;background:none;cursor:default}
+@media (max-width:640px){.who{grid-template-columns:1fr}}
 .sign{background:#fff3e6;border:1px solid #f3c08f;border-left:4px solid #c2410c;color:#7c2d12;border-radius:8px;padding:8px 12px;margin:4px 0 10px;font-size:13.5px}.sign>b:first-child{color:#c2410c}
 .evid{margin:4px 0 8px}.evid .lbl{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px}.evid .files{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .chip.file a{color:#1e3a6e;text-decoration:underline;max-width:260px;overflow:hidden;text-overflow:ellipsis}.btn.up{margin:2px 0 6px}
@@ -906,7 +908,7 @@ function flattenItem(session, item, machine, data) {
       r.na ? 'N/A' : item.m.k === 'check' ? (r.check || 'Pendente') : (r.pass === null ? 'Pendente' : r.pass ? 'Aprovado' : 'Reprovado'),
       JSON.stringify(item.m.k === 'check' ? {} : Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {})), tag]);
   };
-  return [...one(data, session.date, session.physicist, ''),
+  return [...one(data, data.date || session.date, data.physicist || session.physicist, ''),
     ...(data.amends || []).flatMap((a, i) => one(a, a.date, a.physicist, 'Releitura ' + (i + 1)))];
 }
 
@@ -1025,8 +1027,8 @@ async function call(p, msg) {
 /* ------------------- físicos: vários nomes em "chips" ------------------- */
 const splitFis = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
 const fisChips = s => splitFis(s).map(n => `<span class="chip sm">${esc(n)}</span>`).join(' ');
-function chipInput(box, initial) {
-  const names = [...initial]; let drawing = false;
+function chipInput(box, initial, onChange) {
+  const names = [...initial]; let drawing = false, ready = false;
   const add = t => String(t || '').split(/[;,]/).map(x => x.trim()).filter(Boolean)
     .forEach(x => { if (!names.some(n => n.toLowerCase() === x.toLowerCase())) names.push(x); });
   const draw = focus => {
@@ -1046,9 +1048,10 @@ function chipInput(box, initial) {
     inp.onblur = () => { if (drawing) return; setTimeout(() => { if (inp.isConnected && inp.value.trim() && document.activeElement !== inp) { add(inp.value); draw(false); } }, 250); };
     box.querySelectorAll('[data-x]').forEach(b => b.onmousedown = e => { e.preventDefault(); names.splice(+b.dataset.x, 1); draw(true); });
     if (focus) inp.focus();
+    if (ready && onChange) onChange([...names]);
   };
   box.onclick = e => { if (e.target === box) box.querySelector('input').focus(); };
-  draw(false);
+  draw(false); ready = true;
   return () => { const inp = box.querySelector('input'); if (inp && inp.value.trim()) { add(inp.value); draw(false); } return [...names]; };
 }
 
@@ -1143,7 +1146,7 @@ function vSession() {
   $('#main').innerHTML = `
   <section class="card head">
     <div><h2>${FREQ[S.sess.freq]} · ${esc(S.sess.machine)} <small>${CLASSES[mac.cls]}</small></h2>
-    <p class="muted">${brDate(S.sess.date)} · ${fisChips(S.sess.physicist)} · ${fin ? '<b>Finalizada</b>' : 'Rascunho'}</p></div>
+    <p class="muted">${sessionPeriod()} · ${fisChips(sessionPeople().join('; '))} · ${fin ? '<b>Finalizada</b>' : 'Rascunho'}</p></div>
     <div class="prog"><div style="width:${sm.total ? 100 * sm.done / sm.total : 0}%"></div></div>
     <p>${sm.done}/${sm.total} concluídos · <span class="ok-t">${sm.ok} aprovados</span> · <span class="fail-t">${sm.fail} reprovados</span>${sm.redo ? ` · <span class="redo-t">⟳ ${sm.redo} releitura(s) pendente(s)</span>` : ''}${sm.fixed ? ` · <span class="ok-t">${sm.fixed} corrigido(s) por releitura</span>` : ''}</p>
     <div class="row">
@@ -1161,7 +1164,7 @@ function vSession() {
       const grp = groupOf(it.id, sm.list).filter(x => x !== it.id);
       return `<button class="item ${st}" data-it="${it.id}">
         <span class="iid">${it.id}</span><span class="nm">${esc(it.n)}</span>
-        <span class="lim">${esc(it.lim)}</span>${grp.length ? `<span class="grpl">feito junto com ${grp.join(', ')}</span>` : ''}
+        <span class="lim">${esc(it.lim)}</span>${S.items[it.id] && itemDate(S.items[it.id]) !== S.sess.date ? `<span class="grpl">feito em ${brDate(itemDate(S.items[it.id]))}</span>` : ''}${grp.length ? `<span class="grpl">feito junto com ${grp.join(', ')}</span>` : ''}
         <span class="st">${pill(st)}${e.metric !== null ? ` <b>${fmt(e.metric)} ${unitOf(it)}</b>` : ''}</span></button>`;
     }).join('')}</div></section>`).join('')}`;
   document.querySelectorAll('[data-it]').forEach(b => b.onclick = () => openItem(b.dataset.it));
@@ -1282,6 +1285,7 @@ async function openItem(id) {
     if (!S.items[iid]) {
       const last = hist[hist.length - 1];
       d = prefillRefs(it, mac, last && last.data, {});
+      d.date = defaultItemDate(); d.physicist = S.sess.physicist;
       if (last && last.data.equip && it.m.k === 'grid') d.equip = last.data.equip;
     }
     page.push({ it, d, hist, dirty: false, am: null, amData: null });
@@ -1350,6 +1354,21 @@ function bindBody(root, it, mac, d, o) {
   }));
   upd();
   return upd;
+}
+
+/* ------------------- data e físicos de cada teste ------------------- */
+/* a sessão pode durar vários dias: cada teste guarda a própria data e os próprios físicos */
+const itemDate = d => (d && d.date) || S.sess.date;
+const itemFis = d => (d && d.physicist) || S.sess.physicist;
+const defaultItemDate = () => today() >= S.sess.date ? today() : S.sess.date;
+function sessionPeople() {
+  const set = new Set(splitFis(S.sess.physicist));
+  Object.values(S.items).forEach(d => { splitFis(itemFis(d)).forEach(n => set.add(n)); (d.amends || []).forEach(a => splitFis(a.physicist).forEach(n => set.add(n))); });
+  return [...set];
+}
+function sessionPeriod() {
+  const ds = [S.sess.date, ...Object.values(S.items).filter(d => d && d.savedAt).map(itemDate)].sort();
+  return ds[0] === ds[ds.length - 1] ? brDate(ds[0]) : `${brDate(ds[0])} a ${brDate(ds[ds.length - 1])}`;
 }
 
 /* --------------------------- evidências (Drive) --------------------------- */
@@ -1425,6 +1444,10 @@ function vItem() {
       <div class="sum"></div>
     </section>
     <section class="card mb">
+      <div class="who">
+        <label>Data do teste<input type="date" class="itDate" value="${esc(itemDate(d))}" ${ro ? 'disabled' : ''}></label>
+        <div class="fisw"><span class="lbl">Físico(s) responsável(is) por este teste</span>${ro ? `<div class="chips ro">${fisChips(itemFis(d))}</div>` : '<div class="chips itFis"></div>'}</div>
+      </div>
       <label class="inl"><input type="checkbox" class="itNA" ${d.na ? 'checked' : ''} ${ro ? 'disabled' : ''}> Item não realizado / não aplicável nesta sessão</label>
       ${buildBody(it, mac, d, ro)}
     </section>
@@ -1457,6 +1480,9 @@ function vItem() {
       onEval: ev => { redoW.style.display = ev.status === 'fail' || d.redo ? '' : 'none'; }
     });
     root.querySelector('.itNA').onchange = e => { d.na = e.target.checked; setDirty(b); vItemKeep(); };
+    root.querySelector('.itDate').onchange = e => { d.date = e.target.value; setDirty(b); };
+    const fb = root.querySelector('.itFis');
+    if (fb) chipInput(fb, splitFis(itemFis(d)), names => { d.physicist = names.join('; '); setDirty(b); });
     root.querySelectorAll('.notes [data-k]').forEach(el => {
       if (el.dataset.k === 'redo') el.onchange = async () => {
         d.redo = el.checked;
@@ -1481,7 +1507,7 @@ function vItem() {
       vItemKeep();
     });
     bindAmend(root, b, mac);
-    const hist = [...b.hist, { sid: S.sess.id, date: S.sess.date, data: d, cur: true }];
+    const hist = [...b.hist, { sid: S.sess.id, date: itemDate(d), data: d, cur: true }];
     root.querySelector('.hist').innerHTML = histBlock(it, mac, hist);
   });
   bindXrefs();
@@ -1499,6 +1525,8 @@ async function persist(b, mac, quiet) {
   if (!quiet) toast('Salvo');
 }
 async function saveBlock(b, mac) {
+  b.d.date = itemDate(b.d); b.d.physicist = itemFis(b.d);
+  if (!splitFis(b.d.physicist).length) { toast(`${b.it.id}: informe o físico responsável pelo teste`, true); return false; }
   const ev = evaluateItem(b.it, mac, b.d);
   if (ev.status === 'fail' && !(b.d.act || '').trim()) {
     toast(`${b.it.id}: descreva a ação tomada para o item reprovado`, true);
@@ -1581,10 +1609,11 @@ function lineChart(series, tol, unit) {
   const leg = series.map((s, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(s.name)}</span>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" class="chart">${g}</svg><div class="legend">${leg}</div>`;
 }
+const hDate = h => (h.data && h.data.date) || h.date;
 function histSeries(it, mac, hist) {
   const map = {};
   hist.forEach(h => {
-    [{ date: h.date, data: h.data }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a }))].forEach(p => {
+    [{ date: hDate(h), data: h.data }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a }))].forEach(p => {
       evaluateItem(it, mac, p.data).rows.forEach(r => { if (r.v !== null && r.v !== undefined && !r.na) (map[r.key] = map[r.key] || []).push({ x: p.date, y: r.v }); });
     });
   });
@@ -1593,7 +1622,7 @@ function histSeries(it, mac, hist) {
 }
 function histBlock(it, mac, hist) {
   if (it.m.k === 'check') {
-    const ent = hist.flatMap(h => [{ date: h.date, data: h.data, cur: h.cur }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a, am: 1 }))]).sort((a, b) => a.date < b.date ? -1 : 1);
+    const ent = hist.flatMap(h => [{ date: hDate(h), data: h.data, cur: h.cur }, ...((h.data && h.data.amends) || []).map(a => ({ date: a.date, data: a, am: 1 }))]).sort((a, b) => a.date < b.date ? -1 : 1);
     return ent.length ? `<table class="tbl">${ent.slice(-15).reverse().map(h => `<tr><td>${brDate(h.date)}${h.cur ? ' (atual)' : ''}${h.am ? ' (releitura)' : ''}</td><td>${pill(evaluateItem(it, mac, h.data).status)}</td><td>${esc(h.data.obs || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem registros.</p>';
   }
   const series = histSeries(it, mac, hist);
@@ -1635,8 +1664,8 @@ async function vTrend() {
     <label>Teste<select id="ti">${opts}</select></label></div>
     <p class="muted">Action limit: ${esc(it.lim)} · ${hist.length} registro(s)</p>
     ${histBlock(it, mac, hist)}</section>
-    <section class="card"><h3>Valores</h3><div class="scroll"><table class="tbl"><tr><th>Linha</th>${hist.map(h => `<th>${brDate(h.date)}</th>`).join('')}</tr>
-    ${series.map(s => `<tr><th>${esc(s.name)}</th>${hist.map(h => { const p = s.pts.find(q => q.x === h.date); return `<td>${p ? fmt(p.y) : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></section>`;
+    <section class="card"><h3>Valores</h3><div class="scroll"><table class="tbl"><tr><th>Linha</th>${hist.map(h => `<th>${brDate(hDate(h))}</th>`).join('')}</tr>
+    ${series.map(s => `<tr><th>${esc(s.name)}</th>${hist.map(h => { const p = s.pts.find(q => q.x === hDate(h)); return `<td>${p ? fmt(p.y) : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></section>`;
   $('#tm').onchange = $('#ti').onchange = () => { LS.set('qa_tr', { m: $('#tm').value, it: $('#ti').value }); vTrend(); };
 }
 
@@ -1743,19 +1772,19 @@ function reportHTML() {
   sm.list.forEach(it => {
     const d = S.items[it.id] || {}, ev = evaluateItem(it, mac, d);
     det += `<h3 style="font-size:11pt;margin:14px 0 4px">${it.id} — ${esc(it.n)} <span style="color:${col(ev.status)}">[${STATUS_TXT[ev.status]}]</span></h3>
-      <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}</div>${detailHtml(it, mac, d)}`;
+      <div style="font-size:8.5pt;color:#444">${d.savedAt ? `Realizado em ${brDate(itemDate(d))} por ${splitFis(itemFis(d)).map(esc).join(', ')} · ` : ''}Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}</div>${detailHtml(it, mac, d)}`;
     if (d.redo && ev.status === 'fail') det += `<p style="font-size:9pt;margin:3px 0;color:#a16207">Medida marcada para releitura.</p>`;
   });
   return `<html><head><meta charset="utf-8"><title>QA ${FREQ[s.freq]} ${s.machine} ${s.date}</title></head><body style="font-family:Arial,sans-serif;color:#111">
   <h1 style="font-size:15pt;margin:0">${esc(S.cfg.inst)}</h1>
   <h2 style="font-size:13pt;margin:4px 0 10px">Relatório de Controle de Qualidade — ${FREQ[s.freq]} · AAPM PG 8.b / TG-198</h2>
-  <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>Data</th><td ${td}>${brDate(s.date)}</td></tr>
-  <tr><th ${th}>Físico(s)</th><td ${td}>${splitFis(s.physicist).map(esc).join(' · ')}</td><th ${th}>Situação</th><td ${td}>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td></tr>
+  <table style="border-collapse:collapse;margin-bottom:10px"><tr><th ${th}>Máquina</th><td ${td}>${esc(s.machine)} ${esc(mac.model)} (${CLASSES[mac.cls]})</td><th ${th}>${sessionPeriod().includes(' a ') ? 'Período' : 'Data'}</th><td ${td}>${sessionPeriod()}</td></tr>
+  <tr><th ${th}>Físico(s)</th><td ${td}>${sessionPeople().map(esc).join(' · ')}</td><th ${th}>Situação</th><td ${td}>${s.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</td></tr>
   <tr><th ${th}>Resumo</th><td ${td} colspan="3">${sm.done}/${sm.total} itens concluídos · ${sm.ok} aprovados · <b style="color:#b91c1c">${sm.fail} reprovados</b>${sm.redo ? ` · ${sm.redo} com releitura pendente` : ''}</td></tr></table>
   <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Item</th><th ${th}>Teste</th><th ${th}>Grupo</th><th ${th}>Maior desvio</th><th ${th}>Status</th></tr>
   ${sm.list.map(it => { const ev = evaluateItem(it, mac, S.items[it.id]); return `<tr><td ${td}>${it.id}</td><td ${td}>${esc(it.n)}</td><td ${td}>${esc(it.g)}</td><td ${td}>${ev.metric === null ? '' : fmt(ev.metric) + ' ' + unitOf(it)}</td><td ${tdc(col(ev.status))}>${STATUS_TXT[ev.status]}</td></tr>`; }).join('')}</table>
   <h2 style="font-size:12pt;margin-top:18px">Detalhamento</h2>${det}
-  ${signHtml(splitFis(s.physicist))}
+  ${signHtml(sessionPeople())}
   <p style="font-size:7.5pt;color:#666;margin-top:20px">Gerado em ${new Date().toLocaleString('pt-BR')} · ID da sessão ${s.id}</p></body></html>`;
 }
 
@@ -1770,7 +1799,7 @@ function amendReportHTML() {
       <td ${td}>${d.amends.length}</td><td ${tdc(col(st))}>${STATUS_TXT[st]}</td></tr>`;
     det += `<h3 style="font-size:11pt;margin:16px 0 4px">${it.id} — ${esc(it.n)}</h3>
       <div style="font-size:8.5pt;color:#444">Action limit: ${esc(it.lim)} · Ref.: ${it.refs.map(esc).join(', ')}</div>
-      <p style="font-size:9pt;margin:4px 0">Resultado original (${brDate(s.date)}): <b style="color:${col(o.status)}">${STATUS_TXT[o.status]}</b>${o.metric !== null ? ` · maior desvio ${fmt(o.metric)} ${unitOf(it)}` : ''}${d.act ? ` · ação tomada: ${esc(d.act)}` : ''}</p>`;
+      <p style="font-size:9pt;margin:4px 0">Resultado original (${brDate(itemDate(d))}, ${splitFis(itemFis(d)).map(esc).join(', ')}): <b style="color:${col(o.status)}">${STATUS_TXT[o.status]}</b>${o.metric !== null ? ` · maior desvio ${fmt(o.metric)} ${unitOf(it)}` : ''}${d.act ? ` · ação tomada: ${esc(d.act)}` : ''}</p>`;
     d.amends.forEach((a, i) => {
       splitFis(a.physicist).forEach(n => names.add(n));
       const ev = evaluateItem(it, mac, a);

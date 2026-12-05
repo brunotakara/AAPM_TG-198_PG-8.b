@@ -196,6 +196,6 @@ function flattenItem(session, item, machine, data) {
       r.na ? 'N/A' : item.m.k === 'check' ? (r.check || 'Pendente') : (r.pass === null ? 'Pendente' : r.pass ? 'Aprovado' : 'Reprovado'),
       JSON.stringify(item.m.k === 'check' ? {} : Object.assign({}, d.shared || {}, (d.rows || {})[r.key] || {})), tag]);
   };
-  return [...one(data, session.date, session.physicist, ''),
+  return [...one(data, data.date || session.date, data.physicist || session.physicist, ''),
     ...(data.amends || []).flatMap((a, i) => one(a, a.date, a.physicist, 'Releitura ' + (i + 1)))];
 }
